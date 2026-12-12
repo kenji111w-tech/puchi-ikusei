@@ -153,7 +153,7 @@
         sp.id === 'pen' ? '<ellipse cx="100" cy="116" rx="58" ry="68"' + st(sp.body) + '/>' :
         '<ellipse cx="100" cy="120" rx="68" ry="62"' + st(sp.body) + '/>';
       inner = '<g transform="translate(100 120) scale(' + sc + ') translate(-100 -120)">' + ex.back + bodyH +
-        '<ellipse cx="100" cy="146" rx="' + (sp.id === 'pen' ? 38 : 40) + '" ry="' + (sp.id === 'pen' ? 40 : 26) + '" fill="' + sp.belly + '"/>' +
+        (sp.id === 'pen' ? '<ellipse cx="100" cy="130" rx="44" ry="50" fill="' + sp.belly + '"/>' : '<ellipse cx="100" cy="146" rx="40" ry="26" fill="' + sp.belly + '"/>') +
         face(100, sp.id === 'kujira' ? 116 : 108, mood, 1) + ex.front + '</g>';
     }
     return '<svg class="pet-svg" viewBox="0 0 200 200" aria-hidden="true"' + (o.silhouette ? ' style="filter:brightness(0) opacity(.75)"' : '') + '>' + inner + '</svg>';

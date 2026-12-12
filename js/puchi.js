@@ -118,7 +118,7 @@
     var nm = p.name || (p.stage >= 3 ? SPB[p.sp].name : C.STAGES[p.stage]);
     return nm + (p.stage > 0 && p.stage < 3 ? '（' + C.STAGES[p.stage] + '）' : '');
   }
-  var fakeHour = null;
+  var fakeHour = typeof window.__PUCHI_HOUR === 'number' ? window.__PUCHI_HOUR : null; // テスト用
   function hour() { return fakeHour !== null ? fakeHour : new Date().getHours(); }
   function isNight() { var h = hour(); return h >= C.NIGHT[0] || h < C.NIGHT[1]; }
 
@@ -307,19 +307,20 @@
 
   /* ほうち：ひらいている あいだも 1びょうごと、とじていた ぶんは 8じかんまで */
   var lastTick = Date.now();
-  function away(sec, show) {
-    sec = Math.max(0, Math.min(C.AWAY_MAX, sec));
+  function away(raw, show) {
+    raw = Math.max(0, raw);
+    var sec = Math.min(C.AWAY_MAX, raw);
     var v = Math.floor(sec * idleRate() * 10) / 10;
     if (v <= 0) return 0;
     gain(v, 'idle');
-    if (show && sec >= C.AWAY_SHOW) okaeri(v, sec);
+    if (show && sec >= C.AWAY_SHOW) okaeri(v, raw);
     return v;
   }
   function okaeri(v, sec) {
     var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
     $('#okaeri-pet').innerHTML = HM.petSVG({ stage: S.pet.stage, lean: lean(), sp: curSpecies(), mood: isNight() && S.pet.stage > 0 ? 'sleep' : 'happy' });
     $('#okaeri-text').innerHTML = 'おかえり！ <b id="okaeri-num">' + Math.floor(v).toLocaleString('ja-JP') + '</b>ぷち たまったよ';
-    $('#okaeri-note').textContent = (h ? h + 'じかん ' : '') + m + 'ふん はなれていたよ' + (sec >= C.AWAY_MAX ? '（8じかんぶんまで たまります）' : '');
+    $('#okaeri-note').textContent = (h >= 48 ? Math.floor(h / 24) + 'にち ' : h ? h + 'じかん ' : '') + (h >= 48 ? '' : m + 'ふん ') + 'はなれていたよ' + (sec > C.AWAY_MAX ? '（ためられるのは 8じかんぶん まで）' : '');
     HM.openModal('okaeri');
     HM.sound.play('coin');
   }
@@ -361,7 +362,7 @@
       h += '<p class="shop-note">いま：1タップ ' + tapGain() + 'ぷち・ほうち 1じかん ' + Math.round(idleRate() * 3600) + 'ぷち' + (S.up.luck ? '・ラッキー ' + Math.round(S.up.luck * C.LUCK_STEP * 100) + '%' : '') + '</p>';
     }
     $('#shop-body').innerHTML = h;
-    $('#shop-body').setAttribute('data-tab', tab);
+    $('#shop-body').setAttribute('data-cur', tab);
   }
   function buy(kind) {
     var pr = price(kind);
@@ -391,7 +392,7 @@
     var t = e.target.closest('[data-tab]');
     if (t) { HM.sound.play('tap'); paintShop(t.getAttribute('data-tab')); return; }
     var b = e.target.closest('[data-buy]');
-    if (b && !b.disabled) { buy(b.getAttribute('data-buy')); paintShop($('#shop-body').getAttribute('data-tab')); }
+    if (b && !b.disabled) { buy(b.getAttribute('data-buy')); paintShop($('#shop-body').getAttribute('data-cur')); }
   });
   $('#open-food').addEventListener('click', function () { HM.sound.play('tap'); paintShop('food'); HM.openModal('shop'); });
   $('#open-up').addEventListener('click', function () { HM.sound.play('tap'); paintShop('up'); HM.openModal('shop'); });
