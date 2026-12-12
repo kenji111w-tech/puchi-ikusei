@@ -341,11 +341,28 @@ def test_settings_pwa(browser, base):
     ctx.close()
 
 
+def test_tap_through_modal(browser, base):
+    print("[10] うまれた 直後の 連打で「なまえ」の まどが すぐ きえない")
+    ctx, pg = open_page(browser, base, storage=seed(base_state()))
+    box = pg.locator("#stage").bounding_box()
+    for _ in range(49):
+        pg.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    pg.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    check("50タップで うまれる", S(pg)["pet"]["stage"] == 1)
+    pg.wait_for_selector("#namebox:not([hidden])", timeout=3000)
+    pg.mouse.click(5, 5)  # まどの そと（つづけて タップ）
+    check("ひらいた 直後の まわりの タップでは とじない", pg.is_visible("#namebox"))
+    pg.wait_for_timeout(650)
+    pg.mouse.click(5, 5)
+    check("すこし たてば まわりの タップで とじる", not pg.is_visible("#namebox"))
+    ctx.close()
+
+
 def main():
     srv, base = start_server()
     t0 = time.time()
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
-    tests = [test_first_and_growth, test_species, test_dex, test_away, test_shop, test_night, test_broken_storage, test_widths, test_settings_pwa]
+    tests = [test_first_and_growth, test_species, test_dex, test_away, test_shop, test_night, test_broken_storage, test_widths, test_settings_pwa, test_tap_through_modal]
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for t in tests:
