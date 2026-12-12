@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>④ ぷちぷち育成 — ちょいあそび</title>
-<meta name="description" content="タップで ちいさな いきものを そだてる。とじている あいだも すこしずつ そだつ">
-<meta name="theme-color" content="#26315a">
+<title>竜の巣 — ぷちぷち育成</title>
+<meta name="description" content="タップと放置で魔素をため、竜を卵から成竜まで育てる。強化は指数で伸び、10種の竜図鑑を集める。通知・課金なし。">
+<meta name="theme-color" content="#0c0f0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="ぷちぷち育成">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="竜の巣">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -20,18 +20,18 @@
 <body>
 <main class="pc" id="pc">
   <div class="bar">
-    <a class="iconbtn" id="home-btn" href="../choi-asobi/" aria-label="トップへ"></a>
-    <h1>④ ぷちぷち育成</h1>
-    <button class="iconbtn" id="open-settings" aria-label="せってい"></button>
+    <h1 class="title-logo"><small>DRAGON NEST</small>竜の巣</h1>
+    <button class="iconbtn" id="open-settings" aria-label="設定"></button>
   </div>
 
   <div class="status">
-    <div class="wallet"><b id="wallet">0</b><span>ぷち</span></div>
-    <div class="who-box"><b id="pet-name">たまご</b><small id="pet-stage">たまご</small></div>
-    <button class="btn small" id="open-name">なまえ</button>
+    <div class="wallet"><span>魔素</span><b id="wallet">0</b></div>
+    <div class="who-box"><b id="pet-name">竜の卵</b><small id="pet-stage">竜の卵</small></div>
+    <button class="btn small" id="open-name">名前</button>
   </div>
 
-  <div class="stage" id="stage" role="button" aria-label="タップで ぷちが たまる" tabindex="0">
+  <p class="rate" id="rate"></p>
+  <div class="stage" id="stage" role="button" aria-label="タップで魔素がたまる" tabindex="0">
     <div class="sky" id="sky" aria-hidden="true"></div>
     <div class="pet" id="pet"></div>
     <div class="zzz" id="zzz" aria-hidden="true"><span>Z</span><span>z</span><span>z</span></div>
@@ -41,29 +41,30 @@
 
   <div class="grow">
     <ol class="steps" id="steps"></ol>
-    <div class="gbar" id="gbar" aria-label="つぎの せいちょうまで"><i id="gfill"></i><span id="gtext"></span></div>
+    <div class="gbar" id="gbar" aria-label="次の成長まで"><i id="gfill"></i><span id="gtext"></span></div>
   </div>
 
   <div class="adult-box" id="adult-box" hidden>
     <p id="adult-text"></p>
-    <button class="btn primary wide" id="new-egg">あたらしい たまごを そだてる</button>
+    <button class="btn primary wide" id="new-egg">次の卵を育てる</button>
   </div>
 
   <div class="acts">
-    <button class="btn act" id="open-food"><span class="ai" id="ico-food"></span>エサ</button>
-    <button class="btn act" id="open-up"><span class="ai" id="ico-up"></span>つよく</button>
-    <button class="btn act" id="open-dex"><span class="ai" id="ico-dex"></span>ずかん<small id="dex-mini"></small></button>
+    <button class="btn act" id="open-food"><span class="ai" id="ico-food"></span>餌</button>
+    <button class="btn act" id="open-up"><span class="ai" id="ico-up"></span>強化</button>
+    <button class="btn act" id="open-dex"><span class="ai" id="ico-dex"></span>図鑑<small id="dex-mini"></small></button>
   </div>
   <div class="sub-acts">
-    <button class="btn small" id="show-tut">あそびかた</button>
+    <button class="btn small" id="show-tut">遊び方</button>
+    <button class="btn small" id="open-stats">記録</button>
     <button class="btn small" id="open-stamps">スタンプ</button>
-    <button class="btn small" id="open-badges">バッジ<small id="badge-mini"></small></button>
+    <button class="btn small" id="open-badges">実績<small id="badge-mini"></small></button>
   </div>
 </main>
 
 <div id="modals"></div>
 
-<script>window.HM_HERE = { repo: 'puchi-ikusei', depth: 0 };</script>
+<script>window.HM_APP = { id: 'puchi', key: 'puchi-ikusei.v2', legacyKey: 'hima.v1' };</script>
 <script src="js/core.js"></script>
 <script src="js/games.js"></script>
 <script src="js/sound.js"></script>

@@ -1,4 +1,4 @@
-/* ④ ぷちぷち育成 */
+/* 竜の巣（ぷちぷち育成）：タップと放置で 魔素を ため、竜を 卵から 成竜まで 育てる。図鑑 10種 */
 (function () {
   'use strict';
   var HM = window.HM, $ = HM.$;
@@ -6,26 +6,28 @@
 
   /* ---------- 仮決めの数字（ここだけ変えれば 調整できる） ---------- */
   var C = {
-    EXP: [0, 50, 300, 1000],          // たまご→あかちゃん 50、→こども 300、→おとな 1000（そだちポイント）
-    STAGES: ['たまご', 'あかちゃん', 'こども', 'おとな'],
-    TAP: 1,                           // 1タップ = 1ぷち（＋つよいタップの レベル）
-    IDLE: 0.1,                        // ほうち 1びょう 0.1ぷち（＝1じかん 360ぷち）＋ のんびりパワー 1レベルごと 0.1
-    IDLE_STEP: 0.1,
+    EXP: [0, 100, 3000, 60000],       // 卵→幼竜 100、→若竜 3,000、→成竜 60,000（育ちポイント＝ためた 魔素）
+    STAGES: ['竜の卵', '幼竜', '若竜', '成竜'],
+    TAP: 1,                           // 1タップ = (1 + 爪Lv) × 1.08^爪Lv × 加護
+    TAP_GROW: 1.08,
+    IDLE: 0.5,                        // 放置 1秒 = (0.5 + 0.5 × 巣Lv) × 1.1^巣Lv × 加護
+    IDLE_STEP: 0.5, IDLE_GROW: 1.1,
+    BLESS_DEX: 0.2, BLESS_RAISED: 0.05, // 竜の加護：図鑑 1種ごと +20%、育てた 1頭ごと +5%（ずっと 続く 倍率）
     AWAY_MAX: 8 * 3600,               // とじている あいだは 8じかんぶん まで
     AWAY_SHOW: 60,                    // 60びょう いじょう はなれていたら「おかえり！」
-    LUCK_STEP: 0.04, LUCK_X: 5,       // ラッキー：1レベルごとに 4% で 5ばい
+    LUCK_STEP: 0.03, LUCK_X: 10,      // 会心：1レベルごとに 3% で 10倍
     UPS: {
-      tap: { name: 'つよいタップ', desc: '1タップで もらえる ぷちが +1', base: 30, rate: 1.6, max: 10 },
-      idle: { name: 'のんびりパワー', desc: 'ほうち中の ぷちが +0.1/びょう', base: 40, rate: 1.6, max: 10 },
-      luck: { name: 'ラッキー', desc: 'ときどき 5ばいの ぷち（+4%）', base: 60, rate: 1.7, max: 5 }
+      tap: { name: '爪を研ぐ', desc: 'タップの魔素 ×(1+Lv)×1.08^Lv', base: 20, rate: 1.17, max: 60 },
+      idle: { name: '巣を広げる', desc: '放置の魔素 ×(1+Lv)×1.1^Lv', base: 40, rate: 1.17, max: 60 },
+      luck: { name: '宝物庫', desc: '会心（10倍）の確率 +3%', base: 300, rate: 1.9, max: 10 }
     },
     FOODS: {
-      berry: { name: 'いちご', mark: '●', color: '#e2566b' },
-      fish: { name: 'さかな', mark: '〜', color: '#3aa0d8' },
-      leaf: { name: 'はっぱ', mark: '♣', color: '#3f9a4f' }
+      berry: { name: '火竜果', mark: '▲', color: '#ff6a3d' },
+      fish: { name: '深海魚', mark: '〜', color: '#3db3ff' },
+      leaf: { name: '霊草', mark: '♣', color: '#5fdc7a' }
     },
-    FOOD_BASE: 10, FOOD_STEP: 6,      // エサの ねだん = 10 + 6 × この子に あげた かず
-    FOOD_EXP: 15,                     // エサ 1こで そだちポイント +15（タップ/ほうちの わりあいには 入らない）
+    FOOD_BASE: 30, FOOD_RATE: 1.25,   // 餌の値段 = 30 × 1.25^この竜に与えた数
+    FOOD_EXP: 15, FOOD_EXP_RATE: 0.04, // 餌 1つで 育ち +（次の段階までの 4%・最低 15）。タップ／放置の 割合には 入らない
     TAP_STYLE: 0.65, IDLE_STYLE: 0.3, // タップの わりあい 65% いじょう＝タップ型、30% いか＝のんびり型、あいだ＝ほどほど
     NIGHT: [20, 6],                   // よる 20じ〜6じは ねている
     NAME_MAX: 8,
@@ -34,7 +36,7 @@
 
   /* ---------- 保存（hima.v1 の games.puchi.extra に JSON 文字列で） ---------- */
   function newPet() { return { stage: 0, exp: 0, tapExp: 0, idleExp: 0, food: { berry: 0, fish: 0, leaf: 0 }, name: '', sp: '', born: Date.now() }; }
-  function fresh() { return { v: 1, wallet: 0, lastSeen: Date.now(), up: { tap: 0, idle: 0, luck: 0 }, pet: newPet(), dex: {}, raised: 0, fed: {}, taps: 0, lastFood: '' }; }
+  function fresh() { return { v: 2, wallet: 0, total: 0, lastSeen: Date.now(), up: { tap: 0, idle: 0, luck: 0 }, pet: newPet(), dex: {}, raised: 0, fed: {}, taps: 0, lastFood: '', bestTap: 0, crits: 0 }; }
   function n(v, d, min, max) { v = typeof v === 'number' && isFinite(v) ? v : d; return Math.max(min, Math.min(max, v)); }
   function load() {
     var raw = HM.store.getExtra('puchi', 'state', '');
@@ -42,14 +44,17 @@
     try { d = typeof raw === 'string' && raw ? JSON.parse(raw) : null; } catch (e) { d = null; }
     var s = fresh();
     if (!d || typeof d !== 'object') return s;
-    s.wallet = n(d.wallet, 0, 0, 1e12);
+    s.wallet = n(d.wallet, 0, 0, 1e18);
+    s.total = n(d.total, s.wallet, 0, 1e18);
+    s.bestTap = n(d.bestTap, 0, 0, 1e18);
+    s.crits = Math.floor(n(d.crits, 0, 0, 1e12));
     s.lastSeen = n(d.lastSeen, Date.now(), 0, 1e15);
     if (d.up && typeof d.up === 'object') for (var k in C.UPS) s.up[k] = Math.floor(n(d.up[k], 0, 0, C.UPS[k].max));
     var p = d.pet && typeof d.pet === 'object' ? d.pet : {};
     s.pet.stage = Math.floor(n(p.stage, 0, 0, 3));
-    s.pet.exp = n(p.exp, 0, 0, 1e9);
-    s.pet.tapExp = n(p.tapExp, 0, 0, 1e9);
-    s.pet.idleExp = n(p.idleExp, 0, 0, 1e9);
+    s.pet.exp = n(p.exp, 0, 0, 1e18);
+    s.pet.tapExp = n(p.tapExp, 0, 0, 1e18);
+    s.pet.idleExp = n(p.idleExp, 0, 0, 1e18);
     if (p.food && typeof p.food === 'object') for (var f in C.FOODS) s.pet.food[f] = Math.floor(n(p.food[f], 0, 0, 1e6));
     s.pet.name = typeof p.name === 'string' ? p.name.slice(0, C.NAME_MAX) : '';
     s.pet.sp = typeof p.sp === 'string' && SPB[p.sp] ? p.sp : '';
@@ -81,13 +86,25 @@
     HM.store.setExtra('puchi', 'now', petLabel());
   }
 
-  /* ---------- けいさん ---------- */
-  function idleRate() { return C.IDLE + C.IDLE_STEP * S.up.idle; }
-  function tapGain() { return C.TAP + S.up.tap; }
+  /* ---------- 計算（指数で 伸びる） ---------- */
+  function bless() { return 1 + C.BLESS_DEX * Object.keys(S.dex).length + C.BLESS_RAISED * S.raised; }
+  function idleRate() { return (C.IDLE + C.IDLE_STEP * S.up.idle) * Math.pow(C.IDLE_GROW, S.up.idle) * bless(); }
+  function tapGain() { return Math.max(1, Math.round((C.TAP + S.up.tap) * Math.pow(C.TAP_GROW, S.up.tap) * bless())); }
   function price(kind) {
-    if (C.FOODS[kind]) return C.FOOD_BASE + C.FOOD_STEP * foodCount();
+    if (C.FOODS[kind]) return Math.round(C.FOOD_BASE * Math.pow(C.FOOD_RATE, foodCount()));
     var u = C.UPS[kind];
-    return Math.round(u.base * Math.pow(u.rate, S.up[kind]) / 5) * 5;
+    var v = u.base * Math.pow(u.rate, S.up[kind]);
+    return v < 1000 ? Math.round(v) : v < 1e6 ? Math.round(v / 10) * 10 : Math.round(v / 1000) * 1000;
+  }
+  function foodExp() { var a = C.EXP[Math.min(3, S.pet.stage + 1)] - C.EXP[S.pet.stage]; return Math.max(C.FOOD_EXP, Math.round(a * C.FOOD_EXP_RATE)); }
+  function rateTxt() { var r = idleRate(); return r < 100 ? (Math.round(r * 10) / 10).toFixed(1) : big(r); }
+  /* 大きな 数：1万 以上は 万・億・兆 */
+  function big(v) {
+    v = Math.floor(v);
+    if (v < 10000) return v.toLocaleString('ja-JP');
+    var U = [['京', 1e16], ['兆', 1e12], ['億', 1e8], ['万', 1e4]];
+    for (var i = 0; i < U.length; i++) if (v >= U[i][1]) { var x = v / U[i][1]; return (x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : Math.floor(x).toLocaleString('ja-JP')) + U[i][0]; }
+    return String(v);
   }
   function foodCount() { var f = S.pet.food; return f.berry + f.fish + f.leaf; }
   /* いちばん 多く あげた エサ（同じなら さいごに あげた ほう）。1こも なければ none */
@@ -125,6 +142,7 @@
   /* ぷちを ふやす。kind: tap / idle / food */
   function gain(v, kind) {
     S.wallet += v;
+    S.total += v;
     if (S.pet.stage >= 3) return;
     S.pet.exp += v;
     if (kind === 'tap') S.pet.tapExp += v;
@@ -149,27 +167,26 @@
 
   /* ---------- 画面 ---------- */
   $('#modals').innerHTML = HM.settingsHTML() + HM.stampCardHTML() + HM.badgesHTML() +
-    sheet('shop', 'ショップ', '<div id="shop-body"></div>') +
-    sheet('dex', 'ずかん', '<div id="dex-body"></div><div class="panel"><h3>ずかんを おくる</h3><div id="dex-share"></div></div>') +
-    sheet('namebox', 'なまえを つける', '<p class="name-note">ひらがな・カタカナ・かんじ など ' + C.NAME_MAX + '文字まで</p><input id="name-in" maxlength="' + C.NAME_MAX + '" autocomplete="off" lang="ja"><div class="name-btns"><button class="btn" data-close>やめる</button><button class="btn primary" id="name-ok">これに する</button></div>', true) +
-    sheet('okaeri', 'おかえり！', '<div class="okaeri"><div id="okaeri-pet"></div><p id="okaeri-text"></p><small id="okaeri-note"></small></div>', false, 'うけとる');
+    sheet('shop', '強化', '<div id="shop-body"></div>') +
+    sheet('dex', '図鑑', '<div id="dex-body"></div><div class="panel"><h3>図鑑を共有</h3><div id="dex-share"></div></div>') +
+    sheet('stats', '記録', '<div id="stats-body"></div>') +
+    sheet('namebox', '名前をつける', '<p class="name-note">' + C.NAME_MAX + '文字まで</p><input id="name-in" maxlength="' + C.NAME_MAX + '" autocomplete="off" lang="ja"><div class="name-btns"><button class="btn" data-close>やめる</button><button class="btn primary" id="name-ok">決定</button></div>', true) +
+    sheet('okaeri', 'おかえりなさい', '<div class="okaeri"><div id="okaeri-pet"></div><p id="okaeri-text"></p><small id="okaeri-note"></small></div>', false, '受け取る');
   function sheet(id, title, body, noClose, closeText) {
     return '<div class="modal" id="' + id + '" hidden role="dialog" aria-modal="true" aria-labelledby="' + id + '-title"><div class="sheet">' +
-      '<h2 id="' + id + '-title">' + title + '</h2>' + body + (noClose ? '' : '<button class="btn wide' + (closeText ? ' primary' : '') + '" data-close>' + (closeText || 'とじる') + '</button>') + '</div></div>';
+      '<h2 id="' + id + '-title">' + title + '</h2>' + body + (noClose ? '' : '<button class="btn wide' + (closeText ? ' primary' : '') + '" data-close>' + (closeText || '閉じる') + '</button>') + '</div></div>';
   }
   HM.bindSettings();
   var paintCal = HM.bindStampCard();
-  $('#home-btn').innerHTML = HM.icon.back;
-  $('#home-btn').href = HM.homeURL();
   $('#open-settings').innerHTML = HM.icon.gear;
-  $('#ico-food').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30h48c0 14-10 24-24 24S8 44 8 30z" fill="#fff" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><circle cx="22" cy="24" r="7" fill="#e2566b"/><circle cx="36" cy="20" r="7" fill="#5fb46e"/><circle cx="46" cy="26" r="6" fill="#3aa0d8"/></svg>';
-  $('#ico-up').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6L56 32H42V58H22V32H8z" fill="#fff" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>';
-  $('#ico-dex').innerHTML = HM.icon.book;
+  $('#ico-food').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L44 30 L32 58 L20 30Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M20 30 H44" stroke="currentColor" stroke-width="4"/></svg>';
+  $('#ico-up').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6L56 32H42V58H22V32H8z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>';
+  $('#ico-dex').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="6" width="44" height="52" rx="4" fill="none" stroke="currentColor" stroke-width="5"/><path d="M20 20h24M20 30h24M20 40h14" stroke="currentColor" stroke-width="4"/></svg>';
 
   function stepsHTML() {
     return C.STAGES.map(function (t, i) {
       var cls = i < S.pet.stage ? 'done' : i === S.pet.stage ? 'now' : '';
-      return '<li class="' + cls + '"><i>' + (i < S.pet.stage ? '✓' : i + 1) + '</i>' + t + '</li>';
+      return '<li class="' + cls + '"><i>' + (i < S.pet.stage ? '✓' : i + 1) + '</i>' + t.replace('竜の', '') + '</li>';
     }).join('');
   }
   var moodUntil = 0, moodNow = 'normal';
@@ -185,12 +202,13 @@
     }
     document.body.classList.toggle('night', night);
     $('#zzz').hidden = !(night && p.stage > 0 && mood === 'sleep');
-    $('#clock').textContent = night ? 'よる（' + hour() + 'じ）' : 'ひる（' + hour() + 'じ）';
+    $('#clock').textContent = (night ? '夜 ' : '昼 ') + hour() + '時';
   }
   function paint() {
     var p = S.pet;
-    $('#wallet').textContent = Math.floor(S.wallet).toLocaleString('ja-JP');
-    $('#pet-name').textContent = p.name || (p.stage >= 3 ? SPB[p.sp].name : p.stage === 0 ? 'たまご' : 'なまえ なし');
+    $('#wallet').textContent = big(S.wallet);
+    $('#rate').textContent = '毎秒 ' + rateTxt() + '・1タップ ' + big(tapGain()) + '・加護 ×' + bless().toFixed(2);
+    $('#pet-name').textContent = p.name || (p.stage >= 3 ? SPB[p.sp].name : p.stage === 0 ? '竜の卵' : '名前なし');
     $('#pet-stage').textContent = C.STAGES[p.stage] + (p.stage >= 3 ? '・' + SPB[p.sp].name : '');
     $('#open-name').hidden = p.stage === 0;
     $('#steps').innerHTML = stepsHTML();
@@ -198,14 +216,14 @@
       var a = C.EXP[p.stage], b = C.EXP[p.stage + 1];
       var r = Math.max(0, Math.min(1, (p.exp - a) / (b - a)));
       $('#gfill').style.transform = 'scaleX(' + r + ')';
-      $('#gtext').textContent = C.STAGES[p.stage + 1] + 'まで あと ' + Math.ceil(b - p.exp);
+      $('#gtext').textContent = C.STAGES[p.stage + 1] + 'まで あと ' + big(Math.ceil(b - p.exp));
     } else {
       $('#gfill').style.transform = 'scaleX(1)';
-      $('#gtext').textContent = 'おとなに なった！';
+      $('#gtext').textContent = '成竜';
     }
     $('#adult-box').hidden = p.stage < 3;
     if (p.stage >= 3) {
-      $('#adult-text').innerHTML = '<b>' + HM.esc(p.name || SPB[p.sp].name) + '</b> は「' + HM.esc(SPB[p.sp].name) + '」に なったよ。ずかんに のりました！';
+      $('#adult-text').innerHTML = '<b>' + HM.esc(p.name || SPB[p.sp].name) + '</b> は「' + HM.esc(SPB[p.sp].name) + '」になった。図鑑に登録。<br><small>次の卵を育てると、竜の加護（倍率）が上がる</small>';
     }
     $('#dex-mini').textContent = Object.keys(S.dex).length + '/' + SP.length;
     $('#badge-mini').textContent = HM.badgeGot('puchi') + '/' + HM.badgeTotal('puchi');
@@ -232,7 +250,7 @@
   function badge(id) {
     if (!HM.store.giveBadge('puchi', id)) return;
     var b = (HM.BADGES.puchi || []).filter(function (x) { return x.id === id; })[0];
-    setTimeout(function () { HM.sound.play('badge'); HM.toast('バッジ！「' + (b ? b.name : id) + '」'); }, 400);
+    setTimeout(function () { HM.sound.play('badge'); HM.toast('実績解除「' + (b ? b.name : id) + '」'); }, 400);
   }
   function checkBadges() {
     var nDex = Object.keys(S.dex).length;
@@ -242,6 +260,10 @@
     if (nDex >= 3) badge('dex3');
     if (nDex >= 5) badge('dex5');
     if (nDex >= SP.length) badge('dex10');
+    if (S.total >= 1e6) badge('m1');
+    if (S.total >= 1e9) badge('m2');
+    if (S.up.tap >= 30 || S.up.idle >= 30) badge('lv30');
+    if (S.raised >= 10) badge('raised10');
   }
 
   /* ---------- そだつ ---------- */
@@ -250,13 +272,13 @@
       var g = pendingGrow.shift();
       if (g.stage === 1) {
         HM.sound.play('hatch'); HM.vibrate([20, 30, 20]);
-        say('うまれた！', 2000);
+        say('孵化した', 2000);
         setTimeout(function () { if (!S.pet.name && !$('#okaeri').classList.contains('open')) openName(true); }, 900);
       } else if (g.stage === 2) {
-        HM.sound.play('grow'); say('こどもに なった！', 2000);
+        HM.sound.play('grow'); say('若竜に成長', 2000);
       } else if (g.stage === 3) {
         HM.sound.play('best'); HM.vibrate([30, 40, 30]);
-        say((g.first ? 'はじめての しゅるい！ ' : '') + SPB[g.sp].name + 'に なった！', 2600);
+        say((g.first ? '新種！ ' : '') + SPB[g.sp].name + 'に成長', 2600);
       }
       $('#pet').classList.remove('grown'); void $('#pet').offsetWidth; $('#pet').classList.add('grown');
     }
@@ -276,7 +298,8 @@
     tapN++;
     S.taps++;
     var v = tapGain(), lucky = false;
-    if (S.up.luck && Math.random() < S.up.luck * C.LUCK_STEP) { v *= C.LUCK_X; lucky = true; }
+    if (S.up.luck && Math.random() < S.up.luck * C.LUCK_STEP) { v *= C.LUCK_X; lucky = true; S.crits++; }
+    if (v > S.bestTap) S.bestTap = v;
     gain(v, 'tap');
     stampOnce();
     HM.sound.play('puni', tapN);
@@ -284,7 +307,7 @@
     var night = isNight() && S.pet.stage > 0;
     if (night) {
       moodNow = 'grumpy'; moodUntil = Date.now() + 1500;
-      if (tapN % 4 === 1) say(['むにゃ…', 'ねむいよ…', 'まだ よるだよ…'][tapN % 3]);
+      if (tapN % 4 === 1) say(['……グルル', '（眠っている）', '低くうなった'][tapN % 3]);
       setTimeout(function () { paintPet(); }, 1600);
     } else if (S.pet.stage > 0 && S.pet.stage < 3) {
       moodNow = 'happy'; moodUntil = Date.now() + 500;
@@ -292,7 +315,7 @@
     }
     var pet = $('#pet');
     pet.classList.remove('puni'); void pet.offsetWidth; pet.classList.add('puni');
-    floatNum(x, y, '+' + v + (lucky ? ' きらきら！' : ''), lucky ? 'lucky' : '');
+    floatNum(x, y, '+' + big(v) + (lucky ? ' 会心' : ''), lucky ? 'lucky' : '');
     afterGain();
     if (S.taps % 10 === 0) save();
   }
@@ -319,8 +342,8 @@
   function okaeri(v, sec) {
     var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
     $('#okaeri-pet').innerHTML = HM.petSVG({ stage: S.pet.stage, lean: lean(), sp: curSpecies(), mood: isNight() && S.pet.stage > 0 ? 'sleep' : 'happy' });
-    $('#okaeri-text').innerHTML = 'おかえり！ <b id="okaeri-num">' + Math.floor(v).toLocaleString('ja-JP') + '</b>ぷち たまったよ';
-    $('#okaeri-note').textContent = (h >= 48 ? Math.floor(h / 24) + 'にち ' : h ? h + 'じかん ' : '') + (h >= 48 ? '' : m + 'ふん ') + 'はなれていたよ' + (sec > C.AWAY_MAX ? '（ためられるのは 8じかんぶん まで）' : '');
+    $('#okaeri-text').innerHTML = '留守の間に 魔素 <b id="okaeri-num">' + big(v) + '</b> がたまった';
+    $('#okaeri-note').textContent = (h >= 48 ? Math.floor(h / 24) + '日' : h ? h + '時間' : '') + (h >= 48 ? '' : m + '分') + '離れていた' + (sec > C.AWAY_MAX ? '（ためられるのは8時間分まで）' : '');
     HM.openModal('okaeri');
     HM.sound.play('coin');
   }
@@ -342,24 +365,24 @@
 
   /* ---------- ショップ（エサ・つよく） ---------- */
   function paintShop(tab) {
-    var h = '<div class="tabs"><button class="seg-btn' + (tab === 'food' ? ' on' : '') + '" data-tab="food">エサ</button><button class="seg-btn' + (tab === 'up' ? ' on' : '') + '" data-tab="up">つよく</button></div>';
-    h += '<p class="wallet-line">もっている ぷち：<b id="shop-wallet">' + Math.floor(S.wallet).toLocaleString('ja-JP') + '</b></p>';
+    var h = '<div class="tabs"><button class="seg-btn' + (tab === 'food' ? ' on' : '') + '" data-tab="food">餌</button><button class="seg-btn' + (tab === 'up' ? ' on' : '') + '" data-tab="up">強化</button></div>';
+    h += '<p class="wallet-line">魔素 <b id="shop-wallet">' + big(S.wallet) + '</b></p>';
     if (tab === 'food') {
-      h += '<p class="shop-note">エサで そだちかたが かわるよ（' + (S.pet.stage >= 3 ? 'おとなには あげられません' : 'いま：' + (lean() === 'none' ? 'エサなし' : C.FOODS[lean()].name + 'が おおい')) + '）</p>';
+      h += '<p class="shop-note">餌で育つ竜の系統が変わる（' + (S.pet.stage >= 3 ? '成竜には与えられない' : '現在：' + (lean() === 'none' ? '餌なし' : C.FOODS[lean()].name + 'が多い')) + '）</p>';
       for (var k in C.FOODS) {
         var f = C.FOODS[k], pr = price(k), dis = S.wallet < pr || S.pet.stage >= 3;
         h += '<div class="shop-item" data-kind="' + k + '"><span class="food-ico" style="--fc:' + f.color + '"><b>' + f.mark + '</b></span>' +
-          '<span class="si-text"><b>' + f.name + 'の エサ</b><small>あげた かず ' + S.pet.food[k] + '・そだち +' + C.FOOD_EXP + '</small></span>' +
-          '<button class="btn small buy" data-buy="' + k + '"' + (dis ? ' disabled' : '') + '>' + pr + 'ぷち</button></div>';
+          '<span class="si-text"><b>' + f.name + '</b><small>与えた数 ' + S.pet.food[k] + '・育ち +' + big(foodExp()) + '</small></span>' +
+          '<button class="btn small buy" data-buy="' + k + '"' + (dis ? ' disabled' : '') + '>' + big(pr) + '</button></div>';
       }
     } else {
       for (var u in C.UPS) {
         var U = C.UPS[u], max = S.up[u] >= U.max, p2 = price(u);
         h += '<div class="shop-item" data-kind="' + u + '"><span class="food-ico up"><b>Lv' + S.up[u] + '</b></span>' +
           '<span class="si-text"><b>' + U.name + '</b><small>' + U.desc + '</small></span>' +
-          '<button class="btn small buy" data-buy="' + u + '"' + (max || S.wallet < p2 ? ' disabled' : '') + '>' + (max ? 'さいだい' : p2 + 'ぷち') + '</button></div>';
+          '<button class="btn small buy" data-buy="' + u + '"' + (max || S.wallet < p2 ? ' disabled' : '') + '>' + (max ? '最大' : big(p2)) + '</button></div>';
       }
-      h += '<p class="shop-note">いま：1タップ ' + tapGain() + 'ぷち・ほうち 1じかん ' + Math.round(idleRate() * 3600) + 'ぷち' + (S.up.luck ? '・ラッキー ' + Math.round(S.up.luck * C.LUCK_STEP * 100) + '%' : '') + '</p>';
+      h += '<p class="shop-note">現在：1タップ ' + big(tapGain()) + '・放置 1時間 ' + big(idleRate() * 3600) + '・竜の加護 ×' + bless().toFixed(2) + (S.up.luck ? '・会心 ' + Math.round(S.up.luck * C.LUCK_STEP * 100) + '%' : '') + '</p>';
     }
     $('#shop-body').innerHTML = h;
     $('#shop-body').setAttribute('data-cur', tab);
@@ -374,9 +397,9 @@
       S.fed[kind] = true;
       S.lastFood = kind;
       HM.sound.play('yum');
-      gain(C.FOOD_EXP, 'food');
+      var fe = foodExp(); S.pet.exp += fe; checkGrow();
       moodNow = 'happy'; moodUntil = Date.now() + 1200;
-      say(C.FOODS[kind].name + ' おいしい！');
+      say(C.FOODS[kind].name + 'を平らげた');
     } else {
       if (S.up[kind] >= C.UPS[kind].max) return false;
       S.wallet -= pr;
@@ -400,19 +423,19 @@
   /* ---------- 図鑑 ---------- */
   function paintDex() {
     var got = Object.keys(S.dex).length;
-    var h = '<p class="dex-sum">みつけた <b id="dex-count">' + got + '</b> / ' + SP.length + 'しゅ・そだてた <b>' + S.raised + '</b>ひき</p><ul class="dex">';
+    var h = '<p class="dex-sum">発見 <b id="dex-count">' + got + '</b> / ' + SP.length + '種・育てた竜 <b>' + S.raised + '</b>頭・加護 ×' + bless().toFixed(2) + '</p><ul class="dex">';
     SP.forEach(function (sp, i) {
       var d = S.dex[sp.id];
       var hints = d ? sp.hint : S.raised >= C.HINT2 ? sp.hint : S.raised >= C.HINT1 ? [sp.hint[0]] : [];
       h += '<li class="dex-item' + (d ? ' got' : '') + '" data-sp="' + sp.id + '">' +
         '<span class="dex-pic">' + HM.petSVG({ stage: 3, sp: sp.id, silhouette: !d }) + '</span>' +
-        '<span class="dex-text"><b>' + (i + 1) + '. ' + (d ? HM.esc(sp.name) : '？？？') + '</b>' +
-        (d ? '<small>そだてた ' + d.n + 'ひき' + (d.name ? '・「' + HM.esc(d.name) + '」' : '') + '</small>' : '') +
-        '<small class="hint">' + (hints.length ? 'ヒント：' + hints.map(HM.esc).join('／') : 'ヒント：？？？（そだてると わかる）') + '</small></span></li>';
+        '<span class="dex-text"><b>No.' + (i + 1) + ' ' + (d ? HM.esc(sp.name) + '<small class="yomi">' + HM.esc(sp.yomi) + '</small>' : '？？？') + '</b>' +
+        (d ? '<small>育てた ' + d.n + '頭' + (d.name ? '・「' + HM.esc(d.name) + '」' : '') + '・' + HM.esc(d.d) + ' 初登録</small>' : '') +
+        '<small class="hint">' + (hints.length ? '手がかり：' + hints.map(HM.esc).join('／') : '手がかり：？？？（竜を育てると判明）') + '</small></span></li>';
     });
     h += '</ul>';
     $('#dex-body').innerHTML = h;
-    var lines = [HM.TITLE + ' ④ ぷちぷち育成', '📖 ずかん ' + got + '/' + SP.length + 'しゅ・🐣 そだてた ' + S.raised + 'ひき', '🥚 いまは「' + petLabel() + '」を そだて中'];
+    var lines = [HM.TITLE, '図鑑 ' + got + '/' + SP.length + '種・育てた竜 ' + S.raised + '頭・加護 ×' + bless().toFixed(2), '累計魔素 ' + big(S.total) + '・いまは「' + petLabel() + '」を育成中'];
     var u = HM.selfURL(); if (u) lines.push(u);
     var text = lines.join('\n');
     $('#dex-share').innerHTML = HM.shareBlockHTML(text);
@@ -423,7 +446,7 @@
   /* ---------- なまえ ---------- */
   function openName(auto) {
     $('#name-in').value = S.pet.name || '';
-    $('#namebox-title').textContent = auto ? 'うまれた！ なまえを つけよう' : 'なまえを つける';
+    $('#namebox-title').textContent = auto ? '孵化した。名前をつける' : '名前をつける';
     HM.openModal('namebox');
     try { $('#name-in').focus({ preventScroll: true }); } catch (e) { /* noop */ }
   }
@@ -438,8 +461,8 @@
   }
   $('#open-name').addEventListener('click', function () { HM.sound.play('tap'); openName(false); });
   $('#name-ok').addEventListener('click', function () {
-    if (setName($('#name-in').value)) { HM.closeModal('namebox'); say('よろしくね！'); HM.sound.play('chime', 2); }
-    else HM.toast('なまえを 入れてね');
+    if (setName($('#name-in').value)) { HM.closeModal('namebox'); say('名を得た'); HM.sound.play('chime', 2); }
+    else HM.toast('名前を入力してください');
   });
   $('#name-in').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) $('#name-ok').click(); });
 
@@ -451,21 +474,33 @@
     save(); shareExtras();
     paintPet.key = '';
     paint();
-    say('あたらしい たまご！');
+    say('新しい卵');
   });
 
   /* ---------- そのほか ---------- */
   $('#open-settings').addEventListener('click', function () { HM.sound.play('tap'); HM.openModal('settings'); });
   $('#open-stamps').addEventListener('click', function () { HM.sound.play('tap'); paintCal(); HM.openModal('stampcard'); });
   $('#open-badges').addEventListener('click', function () { HM.sound.play('tap'); HM.paintBadges(['puchi']); HM.openModal('badges'); });
+  function paintStats() {
+    var row = function (a, b, u) { return '<tr><th>' + a + '</th><td>' + b + (u ? '<small>' + u + '</small>' : '') + '</td></tr>'; };
+    $('#stats-body').innerHTML = '<div class="panel" id="puchi-stats"><table class="stat-table">' +
+      row('累計魔素', big(S.total), '') + row('いまの魔素', big(S.wallet), '') +
+      row('毎秒の魔素（放置）', rateTxt(), '/秒') + row('1タップ', big(tapGain()), '') +
+      row('最大の1タップ', big(S.bestTap), '') + row('会心の回数', big(S.crits), '回') +
+      row('通算タップ', big(S.taps), '回') + row('竜の加護', '×' + bless().toFixed(2), '') +
+      row('育てた竜', S.raised, '頭') + row('図鑑', Object.keys(S.dex).length + ' / ' + SP.length, '種') +
+      row('爪を研ぐ・巣を広げる・宝物庫', 'Lv' + S.up.tap + '・' + S.up.idle + '・' + S.up.luck, '') +
+      '</table></div><p class="shop-note">竜の加護：図鑑1種ごとに +' + Math.round(C.BLESS_DEX * 100) + '%、育てた竜1頭ごとに +' + Math.round(C.BLESS_RAISED * 100) + '%。タップと放置の両方に掛かる。</p>';
+  }
+  $('#open-stats').addEventListener('click', function () { HM.sound.play('tap'); paintStats(); HM.openModal('stats'); });
 
   /* お手本（はじめての ときだけ 自動で） */
   var tut = document.createElement('div');
   tut.className = 'tut'; tut.id = 'tut'; tut.hidden = true;
   tut.setAttribute('role', 'dialog'); tut.setAttribute('aria-modal', 'true');
-  tut.innerHTML = '<div class="tut-box"><div class="tut-head"><h2>あそびかた</h2><button class="btn small" id="tut-skip">とばす</button></div>' +
+  tut.innerHTML = '<div class="tut-box"><div class="tut-head"><h2>遊び方</h2><button class="btn small" id="tut-skip">閉じる</button></div>' +
     '<p class="tut-cap" id="tut-cap"></p><div class="tut-stage" id="tut-stage"></div>' +
-    '<div class="tut-actions" id="tut-actions" hidden><button class="btn" id="tut-again">もう一度 見る</button><button class="btn primary" id="tut-start">はじめる</button></div></div>';
+    '<div class="tut-actions" id="tut-actions" hidden><button class="btn" id="tut-again">もう一度見る</button><button class="btn primary" id="tut-start">始める</button></div></div>';
   document.body.appendChild(tut);
   var tutT = [];
   function runTut() {
@@ -481,12 +516,12 @@
       at(k, function () { hand.classList.add('tap'); HM.sound.play('puni', k); var pp = $('#tp-pet'); pp.classList.remove('puni'); void pp.offsetWidth; pp.classList.add('puni'); $('#tp-num').textContent = '+1'; });
       at(k + 180, function () { hand.classList.remove('tap'); });
     }
-    cap('たまごを <em>タップ</em>すると「ぷち」が たまる');
+    cap('卵を<em>タップ</em>すると「魔素」がたまる');
     tp(800); tp(1300); tp(1800);
-    at(2600, function () { cap('ぷちが たまると たまご → あかちゃん → こども → <em>おとな</em>'); $('#tp-pet').innerHTML = HM.petSVG({ stage: 1, lean: 'berry', mood: 'happy' }); HM.sound.play('hatch'); });
-    at(4600, function () { cap('<em>エサ</em>や タップの おおさ・ほうちで、なにに そだつかが かわる'); $('#tp-row').innerHTML = '<span class="food-ico" style="--fc:#e2566b"><b>●</b></span><span class="food-ico" style="--fc:#3aa0d8"><b>〜</b></span><span class="food-ico" style="--fc:#3f9a4f"><b>♣</b></span>'; $('#tp-pet').innerHTML = HM.petSVG({ stage: 2, sp: 'kotori' }); });
-    at(7000, function () { cap('とじていても <em>8じかん</em>まで ぷちが たまる。よる（20じ〜6じ）は ねているよ'); $('#tp-pet').innerHTML = HM.petSVG({ stage: 3, sp: 'kotori', mood: 'sleep' }); $('#tp-row').innerHTML = ''; });
-    at(9200, function () { cap('おとなに なると <em>ずかん</em>に のる。10しゅ あつめよう！'); $('#tut-actions').hidden = false; });
+    at(2600, function () { cap('魔素がたまると 卵→幼竜→若竜→<em>成竜</em>'); $('#tp-pet').innerHTML = HM.petSVG({ stage: 1, sp: 'kotori', mood: 'happy' }); HM.sound.play('hatch'); });
+    at(4600, function () { cap('<em>餌</em>の種類と、タップか放置かの比率で、育つ竜が変わる'); $('#tp-row').innerHTML = '<span class="food-ico" style="--fc:#ff6a3d"><b>▲</b></span><span class="food-ico" style="--fc:#3db3ff"><b>〜</b></span><span class="food-ico" style="--fc:#5fdc7a"><b>♣</b></span>'; $('#tp-pet').innerHTML = HM.petSVG({ stage: 2, sp: 'kotori' }); });
+    at(7000, function () { cap('強化は<em>指数</em>で伸びる。閉じていても8時間分たまる。夜（20〜6時）は眠っている'); $('#tp-pet').innerHTML = HM.petSVG({ stage: 3, sp: 'kotori', mood: 'sleep' }); $('#tp-row').innerHTML = ''; });
+    at(9200, function () { cap('成竜は<em>図鑑</em>に登録され、加護（倍率）が上がる。全10種を集める'); $('#tut-actions').hidden = false; });
   }
   function closeTut() { tutT.forEach(clearTimeout); tutT = []; tut.hidden = true; HM.store.setTutorialSeen('puchi', true); }
   $('#tut-again').addEventListener('click', runTut);
@@ -510,10 +545,12 @@
   window.__puchi = {
     C: C,
     state: function () { return JSON.parse(JSON.stringify(S)); },
-    view: function () { return { lean: lean(), style: style(), sp: curSpecies(), night: isNight(), idleRate: idleRate(), tapGain: tapGain(), awayGain: awayGain, awaySec: awaySec }; },
+    view: function () { return { lean: lean(), style: style(), sp: curSpecies(), night: isNight(), idleRate: idleRate(), tapGain: tapGain(), awayGain: awayGain, awaySec: awaySec, bless: bless(), foodExp: foodExp() }; },
+    big: big,
     tap: function (k) { for (var i = 0; i < (k || 1); i++) tap(100, 100); },
     away: function (sec) { var v = away(sec, true); afterGain(); return v; },
     idleExp: function (v) { gain(v, 'idle'); afterGain(); },
+    tapExp: function (v) { gain(v, 'tap'); afterGain(); },
     give: function (v) { S.wallet += v; paint(); },
     buy: buy, price: price, speciesFor: speciesFor, setName: setName,
     setHour: function (h) { fakeHour = h; paintPet(true); },
