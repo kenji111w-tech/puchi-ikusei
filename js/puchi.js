@@ -4,21 +4,25 @@
   var HM = window.HM, $ = HM.$;
   var SP = HM.PUCHI_SPECIES, SPB = HM.PUCHI_SPECIES_BY;
 
-  /* ---------- 仮決めの数字（ここだけ変えれば 調整できる） ---------- */
+  /* ---------- 育つ速さの 数字（ここだけ変えれば 調整できる。tools/sim_growth.py で 確かめる） ----------
+     見込み（1秒4タップ・強化は安い順に買う）：1頭目は 触って遊べば 約6分、放置だけなら 7.5時間（毎秒2×27,000秒）で 成竜。
+     2〜4頭目は 加護と強化で 1頭目より速い（約3〜5分）。卵は 育てた数ごとに 大きくなり（×2.3、9頭ぶんまで）、
+     図鑑10種は 1日3回（計20分）遊んで 約2.5日、1日2回（計10分）で 約5日、1日1回10分なら 約7日。 */
   var C = {
-    EXP: [0, 100, 3000, 60000],       // 卵→幼竜 100、→若竜 3,000、→成竜 60,000（育ちポイント＝ためた 魔素）
+    EXP: [0, 100, 3000, 54000],       // 1頭目：卵→幼竜 100、→若竜 3,000、→成竜 54,000（育ちポイント＝ためた 魔素）
+    EGG_GROW: 2.3, EGG_GROW_MAX: 9,   // 次の卵は 必要な育ちが ×2.3（育てた数 9頭ぶん まで。10頭目 以降は 同じ）
     STAGES: ['竜の卵', '幼竜', '若竜', '成竜'],
     TAP: 1,                           // 1タップ = (1 + 爪Lv) × 1.08^爪Lv × 加護
     TAP_GROW: 1.08,
-    IDLE: 0.5,                        // 放置 1秒 = (0.5 + 0.5 × 巣Lv) × 1.1^巣Lv × 加護
-    IDLE_STEP: 0.5, IDLE_GROW: 1.1,
+    IDLE: 2,                          // 放置 1秒 = (2 + 2 × 巣Lv) × 1.1^巣Lv × 加護
+    IDLE_STEP: 2, IDLE_GROW: 1.1,
     BLESS_DEX: 0.2, BLESS_RAISED: 0.05, // 竜の加護：図鑑 1種ごと +20%、育てた 1頭ごと +5%（ずっと 続く 倍率）
     AWAY_MAX: 8 * 3600,               // とじている あいだは 8じかんぶん まで
     AWAY_SHOW: 60,                    // 60びょう いじょう はなれていたら「おかえり！」
     LUCK_STEP: 0.03, LUCK_X: 10,      // 会心：1レベルごとに 3% で 10倍
     UPS: {
-      tap: { name: '爪を研ぐ', desc: 'タップの魔素 ×(1+Lv)×1.08^Lv', base: 20, rate: 1.17, max: 60 },
-      idle: { name: '巣を広げる', desc: '放置の魔素 ×(1+Lv)×1.1^Lv', base: 40, rate: 1.17, max: 60 },
+      tap: { name: '爪を研ぐ', desc: 'タップの魔素 ×(1+Lv)×1.08^Lv', base: 100, rate: 1.3, max: 60 },
+      idle: { name: '巣を広げる', desc: '放置の魔素 ×(1+Lv)×1.1^Lv', base: 200, rate: 1.3, max: 60 },
       luck: { name: '宝物庫', desc: '会心（10倍）の確率 +3%', base: 300, rate: 1.9, max: 10 }
     },
     FOODS: {
@@ -96,7 +100,9 @@
     var v = u.base * Math.pow(u.rate, S.up[kind]);
     return v < 1000 ? Math.round(v) : v < 1e6 ? Math.round(v / 10) * 10 : Math.round(v / 1000) * 1000;
   }
-  function foodExp() { var a = C.EXP[Math.min(3, S.pet.stage + 1)] - C.EXP[S.pet.stage]; return Math.max(C.FOOD_EXP, Math.round(a * C.FOOD_EXP_RATE)); }
+  /* 段階 i に なるのに 必要な 育ち（育てた数で 大きくなる） */
+  function need(i) { return Math.round(C.EXP[i] * Math.pow(C.EGG_GROW, Math.min(S.raised, C.EGG_GROW_MAX))); }
+  function foodExp() { var a = need(Math.min(3, S.pet.stage + 1)) - need(S.pet.stage); return Math.max(C.FOOD_EXP, Math.round(a * C.FOOD_EXP_RATE)); }
   function rateTxt() { var r = idleRate(); return r < 100 ? (Math.round(r * 10) / 10).toFixed(1) : big(r); }
   /* 大きな 数：1万 以上は 万・億・兆 */
   function big(v) {
@@ -151,7 +157,7 @@
   }
   var pendingGrow = [];
   function checkGrow() {
-    while (S.pet.stage < 3 && S.pet.exp >= C.EXP[S.pet.stage + 1]) {
+    while (S.pet.stage < 3 && S.pet.exp >= need(S.pet.stage + 1)) {
       S.pet.stage++;
       if (S.pet.stage === 3) {
         S.pet.sp = speciesFor(lean(), style());
@@ -193,7 +199,7 @@
   function paintPet(force) {
     var p = S.pet, night = isNight();
     var mood = Date.now() < moodUntil ? moodNow : (night && p.stage > 0 ? 'sleep' : 'normal');
-    var crack = p.stage === 0 ? (p.exp >= 40 ? 2 : p.exp >= 25 ? 1 : 0) : 0;
+    var crack = p.stage === 0 ? (p.exp >= need(1) * 0.4 ? 2 : p.exp >= need(1) * 0.25 ? 1 : 0) : 0;
     var key = [p.stage, lean(), crack, mood, p.stage >= 2 ? curSpecies() : ''].join('|');
     if (force || key !== paintPet.key) {
       $('#pet').innerHTML = HM.petSVG({ stage: p.stage, lean: lean(), crack: crack, sp: curSpecies(), mood: mood });
@@ -213,7 +219,7 @@
     $('#open-name').hidden = p.stage === 0;
     $('#steps').innerHTML = stepsHTML();
     if (p.stage < 3) {
-      var a = C.EXP[p.stage], b = C.EXP[p.stage + 1];
+      var a = need(p.stage), b = need(p.stage + 1);
       var r = Math.max(0, Math.min(1, (p.exp - a) / (b - a)));
       $('#gfill').style.transform = 'scaleX(' + r + ')';
       $('#gtext').textContent = C.STAGES[p.stage + 1] + 'まで あと ' + big(Math.ceil(b - p.exp));
@@ -552,7 +558,7 @@
     idleExp: function (v) { gain(v, 'idle'); afterGain(); },
     tapExp: function (v) { gain(v, 'tap'); afterGain(); },
     give: function (v) { S.wallet += v; paint(); },
-    buy: buy, price: price, speciesFor: speciesFor, setName: setName,
+    buy: buy, price: price, need: need, speciesFor: speciesFor, setName: setName,
     setHour: function (h) { fakeHour = h; paintPet(true); },
     stopTimers: function () { clearInterval(tickT); clearInterval(saveT); },
     save: save

@@ -64,7 +64,7 @@ def test_first_and_growth(browser, base):
     pg.evaluate("__puchi.stopTimers()")
     check("お手本を見たことを保存", stored(pg)["tutorial"].get("puchi") is True)
     s = S(pg)
-    check("卵から・幼竜まで あと 100 弱（遊び方を見ている間の放置分だけ）", s["pet"]["stage"] == 0 and s["wallet"] < 10 and "幼竜まで あと" in pg.inner_text("#gtext"), (s["wallet"], pg.inner_text("#gtext")))
+    check("卵から・幼竜まで あと 100 弱（遊び方を見ている間の放置分だけ）", s["pet"]["stage"] == 0 and s["wallet"] < 40 and "幼竜まで あと" in pg.inner_text("#gtext"), (s["wallet"], pg.inner_text("#gtext")))
     check("広告や 課金の ことばが ない", helpers.no_ads_words(pg.inner_text("body")))
     shot(pg, "puchi-egg.png")
     # タップ（画面を ほんとうに タップ）
@@ -83,9 +83,11 @@ def test_first_and_growth(browser, base):
     pg.evaluate("__puchi.tapExp(3000 - __puchi.state().pet.exp)")
     check("3,000で 若竜に", S(pg)["pet"]["stage"] == 2 and pg.locator("#steps li.now").inner_text().endswith("若竜"))
     check("大きな数は 万・億で表示（12,345→1.23万・3億）", pg.evaluate("[__puchi.big(12345), __puchi.big(3e8), __puchi.big(999)]") == ["1.23万", "3.00億", "999"])
-    pg.evaluate("__puchi.tapExp(60000 - __puchi.state().pet.exp)")
+    pg.evaluate("__puchi.tapExp(54000 - __puchi.state().pet.exp - 1)")
+    check("54,000 の 手前では まだ 若竜", S(pg)["pet"]["stage"] == 2)
+    pg.evaluate("__puchi.tapExp(1)")
     s = S(pg)
-    check("60,000で 成竜に・タップだけ・餌なし → 疾風竜", s["pet"]["stage"] == 3 and s["pet"]["sp"] == "pyon", s["pet"])
+    check("54,000で 成竜に・タップだけ・餌なし → 疾風竜", s["pet"]["stage"] == 3 and s["pet"]["sp"] == "pyon", s["pet"])
     check("図鑑に のる・育てた 1頭・実績（孵化・成竜）", s["dex"].get("pyon", {}).get("n") == 1 and s["raised"] == 1
           and all(b in stored(pg)["badges"]["puchi"] for b in ("hatch", "adult1")))
     check("成竜の欄：「次の卵を育てる」・加護の説明", pg.is_visible("#adult-box") and "疾風竜" in pg.inner_text("#adult-text") and "加護" in pg.inner_text("#adult-text"))
@@ -98,6 +100,8 @@ def test_first_and_growth(browser, base):
     pg.click("#new-egg")
     s = S(pg)
     check("次の卵：卵に もどる・魔素と 図鑑は 残る", s["pet"]["stage"] == 0 and s["pet"]["exp"] == 0 and s["wallet"] == w + 10 and s["dex"].get("pyon"))
+    nd = pg.evaluate("[__puchi.need(1), __puchi.need(2), __puchi.need(3)]")
+    check("次の卵は 大きい（必要な育ち ×2.3：幼竜 230・若竜 6,900・成竜 124,200）", nd == [230, 6900, 124200] and "幼竜まで あと 230" in pg.inner_text("#gtext"), (nd, pg.inner_text("#gtext")))
     ctx.close()
 
 
@@ -126,7 +130,7 @@ def test_species(browser, base):
         pg.evaluate("__puchi.give(10000)")
         for f in foods:
             pg.evaluate("__puchi.buy(%s)" % json.dumps(f))
-        need = 60000 - S(pg)["pet"]["exp"]
+        need = pg.evaluate("Math.ceil(__puchi.need(3) - __puchi.state().pet.exp)")
         if sty == "tap":
             pg.evaluate("__puchi.tapExp(%d)" % need)
         elif sty == "idle":
@@ -180,29 +184,30 @@ def test_away(browser, base):
     now = int(time.time() * 1000)
     ctx, pg = open_page(browser, base, storage=seed(base_state(lastSeen=now - 10 * 3600 * 1000)))
     v = V(pg)
-    check("10時間 閉じていた → 8時間分（0.5×28800＝14,400）", abs(v["awayGain"] - 14400) < 0.01 and abs(S(pg)["wallet"] - 14400) < 0.01, v)
-    check("「おかえりなさい 1.44万」・8時間分まで の 説明", pg.is_visible("#okaeri") and pg.inner_text("#okaeri-num") == "1.44万" and "10時間" in pg.inner_text("#okaeri-note") and "8時間分まで" in pg.inner_text("#okaeri-note"), pg.inner_text("#okaeri-note"))
+    check("10時間 閉じていた → 8時間分（2×28800＝57,600）", abs(v["awayGain"] - 57600) < 0.01 and abs(S(pg)["wallet"] - 57600) < 0.01, v)
+    check("「おかえりなさい 5.76万」・8時間分まで の 説明", pg.is_visible("#okaeri") and pg.inner_text("#okaeri-num") == "5.76万" and "10時間" in pg.inner_text("#okaeri-note") and "8時間分まで" in pg.inner_text("#okaeri-note"), pg.inner_text("#okaeri-note"))
     pg.wait_for_timeout(2400)  # バッジの おしらせが きえるまで
     shot(pg, "puchi-okaeri.png")
-    check("放置分で 育つ（14,400 → 若竜・放置型）", S(pg)["pet"]["stage"] == 2 and V(pg)["style"] == "idle", S(pg)["pet"])
+    check("一晩（8時間）の 放置で 1頭目が 成竜に（57,600 ≥ 54,000・放置型 → 月影竜）", S(pg)["pet"]["stage"] == 3 and S(pg)["pet"]["sp"] == "suya", S(pg)["pet"])
     pg.click("#okaeri [data-close]")
     ctx.close()
     ctx, pg = open_page(browser, base, storage=seed(base_state(lastSeen=now - 2 * 3600 * 1000, up={"tap": 0, "idle": 2, "luck": 0})))
     v = V(pg)
-    check("2時間・巣を広げる Lv2（(0.5+1.0)×1.1²＝1.815/秒）→ 13,068", abs(v["awayGain"] - 1.815 * v["awaySec"]) < 1 and abs(v["awaySec"] - 7200) < 15, v)
+    check("2時間・巣を広げる Lv2（(2+4)×1.1²＝7.26/秒）→ 52,272", abs(v["awayGain"] - 7.26 * v["awaySec"]) < 1 and abs(v["awaySec"] - 7200) < 15, v)
     ctx.close()
     ctx, pg = open_page(browser, base, storage=seed(base_state(lastSeen=now - 30 * 1000)))
-    check("30秒だけ → おかえりは 出ない（15 は 入る）", not pg.is_visible("#okaeri") and abs(V(pg)["awayGain"] - 0.5 * V(pg)["awaySec"]) < 0.6 and V(pg)["awaySec"] < 45, V(pg))
+    check("30秒だけ → おかえりは 出ない（60 は 入る）", not pg.is_visible("#okaeri") and abs(V(pg)["awayGain"] - 2 * V(pg)["awaySec"]) < 0.6 and V(pg)["awaySec"] < 45, V(pg))
     ctx.close()
     ctx, pg = open_page(browser, base, storage=seed(base_state(lastSeen=now + 5 * 3600 * 1000)))
     check("時計が もどっていても（みらいの 時刻）ふえない・こわれない", V(pg)["awayGain"] == 0 and S(pg)["wallet"] == 0 and not pg.is_visible("#okaeri"))
     ctx.close()
     # 閉じて ひらきなおす（ほんとうに lastSeen が 保存される）
     ctx, pg = open_page(browser, base, storage=seed(base_state()))
+    w0 = S(pg)["wallet"]  # ひらくまでの 一瞬の 放置分（2/秒）が 入ることが ある
     pg.evaluate("__puchi.tap(7); __puchi.save()")
     ls = stored(pg)
     st = json.loads(ls["games"]["puchi"]["extra"]["state"])
-    check("保存：魔素・最後に見た時刻", st["wallet"] == 7 and abs(st["lastSeen"] - time.time() * 1000) < 5000)
+    check("保存：魔素・最後に見た時刻", abs(st["wallet"] - w0 - 7) < 1e-6 and w0 < 5 and abs(st["lastSeen"] - time.time() * 1000) < 5000)
     ctx.close()
 
 
@@ -210,12 +215,12 @@ def test_shop(browser, base):
     print("[5] 強化3種＋餌（値段も効果も 指数で 上がる）")
     ctx, pg = open_page(browser, base, storage=seed(base_state(wallet=5000)))
     prices = pg.evaluate("[__puchi.price('tap'), __puchi.price('idle'), __puchi.price('luck'), __puchi.price('berry')]")
-    check("はじめの 値段：爪 20・巣 40・宝物庫 300・餌 30", prices == [20, 40, 300, 30], prices)
+    check("はじめの 値段：爪 100・巣 200・宝物庫 300・餌 30", prices == [100, 200, 300, 30], prices)
     seq = []
     for _ in range(4):
         seq.append(pg.evaluate("__puchi.price('tap')"))
         pg.evaluate("__puchi.buy('tap')")
-    check("爪の 値段が ×1.17 ずつ 上がる（%s）" % seq, seq == [20, 23, 27, 32], seq)
+    check("爪の 値段が ×1.3 ずつ 上がる（%s）" % seq, seq == [100, 130, 169, 220], seq)
     check("爪 Lv4 → 1タップ 7（5×1.08⁴）", V(pg)["tapGain"] == 7)
     w = S(pg)["wallet"]
     pg.evaluate("__puchi.tap(1)")
@@ -227,7 +232,7 @@ def test_shop(browser, base):
         pg.evaluate("__puchi.buy(%s)" % json.dumps(f))
     check("餌の 値段も ×1.25 ずつ（30→38→47）", fs == [30, 38, 47], fs)
     pg.evaluate("__puchi.buy('idle')")
-    check("巣を広げる Lv1 → 放置 1.1/秒", abs(V(pg)["idleRate"] - 1.1) < 1e-9)
+    check("巣を広げる Lv1 → 放置 4.4/秒", abs(V(pg)["idleRate"] - 4.4) < 1e-9)
     pg.click("#open-up")
     check("強化：3種・Lv 表示", pg.locator("#shop .shop-item").count() == 3 and "Lv4" in pg.inner_text("#shop"))
     pg.click('#shop [data-tab="food"]')
@@ -266,6 +271,19 @@ def test_night(browser, base):
     ctx, pg = open_page(browser, base, storage=seed(base_state()), init=NIGHT)
     check("卵は 夜でも Zzz なし", pg.evaluate("document.body.classList.contains('night')") and not pg.is_visible("#zzz"))
     ctx.close()
+
+
+def test_growth_sim(browser, base):
+    print("[4b] 育つ速さ：本物の 計算で シミュレーション（tools/sim_growth.py）")
+    sys.path.insert(0, helpers.REPO + "/tools")
+    import sim_growth
+    r = sim_growth.run(out=lambda s: print("    " + s), browser=browser, base=base)
+    check("1頭目：触って遊べば 5〜10分（1秒3〜4タップ）", 300 <= r["first4"]["sec"] <= 600 and 300 <= r["first3"]["sec"] <= 600, (r["first4"], r["first3"]))
+    check("1頭目：放置だけなら 一晩（6〜8時間）", 6 <= r["idle"]["hours"] <= 8, r["idle"])
+    ch = r["chain"]
+    check("2〜4頭目は 加護・強化で 1頭目より速い", all(x < ch[0] for x in ch[1:4]), ch)
+    days = [d["days"] for _, d in r["dex"]]
+    check("図鑑10種：よく遊ぶ人で 数日・1日1回でも 1週間ほど（%s 日）" % days, all(days) and 2 <= days[0] <= 4 and days[-1] <= 8, days)
 
 
 def test_broken_storage(browser, base):
@@ -393,7 +411,7 @@ def main():
     srv, base = start_server()
     t0 = time.time()
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
-    tests = [test_first_and_growth, test_species, test_dex, test_away, test_shop, test_night, test_broken_storage, test_widths, test_settings_pwa, test_tap_through_modal, test_migrate]
+    tests = [test_first_and_growth, test_species, test_dex, test_away, test_growth_sim, test_shop, test_night, test_broken_storage, test_widths, test_settings_pwa, test_tap_through_modal, test_migrate]
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for t in tests:
