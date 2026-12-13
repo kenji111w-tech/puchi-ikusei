@@ -272,6 +272,15 @@
     if (S.raised >= 10) badge('raised10');
   }
 
+  /* キュッポ工房キット（https://kenji111w-tech.github.io/kit/）。読めなくても何もしないだけ */
+  function kyuSay(t, o) { try { var k = window.KyuppoBrand; if (k && k.say && t) k.say(t, o); } catch (e) {} }
+  /* 右下の刻印を隠すとき：タップしている間（と その2秒あと）と、低い画面（この画面が そのまま遊ぶ画面で、刻印が いちばん下のボタンの文字に かかるため） */
+  var kyuTapping = false, kyuPlayT = 0, kyuLow = window.matchMedia ? window.matchMedia('(max-height: 640px)') : null;
+  function kyuSync() { try { var k = window.KyuppoBrand; if (k && k.setPlaying) k.setPlaying(kyuTapping || !!(kyuLow && kyuLow.matches)); } catch (e) {} }
+  function kyuPlaying() { kyuTapping = true; kyuSync(); clearTimeout(kyuPlayT); kyuPlayT = setTimeout(function () { kyuTapping = false; kyuSync(); }, 2000); }
+  window.addEventListener('load', kyuSync);
+  if (kyuLow) { if (kyuLow.addEventListener) kyuLow.addEventListener('change', kyuSync); else if (kyuLow.addListener) kyuLow.addListener(kyuSync); }
+
   /* ---------- そだつ ---------- */
   function afterGain() {
     while (pendingGrow.length) {
@@ -285,6 +294,7 @@
       } else if (g.stage === 3) {
         HM.sound.play('best'); HM.vibrate([30, 40, 30]);
         say((g.first ? '新種！ ' : '') + SPB[g.sp].name + 'に成長', 2600);
+        kyuSay(g.first ? '新しい竜が図鑑に加わりました。立派に育ちましたね' : '成竜になりました。立派に育ちましたね', { pos: 'top' });  // 下の「次の卵を育てる」に かからないように 上に
       }
       $('#pet').classList.remove('grown'); void $('#pet').offsetWidth; $('#pet').classList.add('grown');
     }
@@ -302,6 +312,7 @@
   }
   function tap(x, y) {
     tapN++;
+    kyuPlaying();
     S.taps++;
     var v = tapGain(), lucky = false;
     if (S.up.luck && Math.random() < S.up.luck * C.LUCK_STEP) { v *= C.LUCK_X; lucky = true; S.crits++; }
@@ -529,11 +540,16 @@
     at(7000, function () { cap('強化は<em>指数</em>で伸びる。閉じていても8時間分たまる。夜（20〜6時）は眠っている'); $('#tp-pet').innerHTML = HM.petSVG({ stage: 3, sp: 'kotori', mood: 'sleep' }); $('#tp-row').innerHTML = ''; });
     at(9200, function () { cap('成竜は<em>図鑑</em>に登録され、加護（倍率）が上がる。全10種を集める'); $('#tut-actions').hidden = false; });
   }
+  function openTut() { tut.hidden = false; runTut(); kyuSay('卵に触れて魔素をためます。急がず、のんびりどうぞ'); }
   function closeTut() { tutT.forEach(clearTimeout); tutT = []; tut.hidden = true; HM.store.setTutorialSeen('puchi', true); }
   $('#tut-again').addEventListener('click', runTut);
   $('#tut-skip').addEventListener('click', closeTut);
   $('#tut-start').addEventListener('click', closeTut);
-  $('#show-tut').addEventListener('click', function () { HM.sound.play('tap'); tut.hidden = false; runTut(); });
+  $('#show-tut').addEventListener('click', function () { HM.sound.play('tap'); openTut(); });
+  /* 一覧の「▶ チュートリアル」（?tutorial=1）から来たら、最初に 遊び方 */
+  var KB = window.KyuppoBrand = window.KyuppoBrand || {};
+  KB.onTutorial = function () { if (tut.hidden) openTut(); };
+  if (/[?&]tutorial=1(&|$)/.test(location.search)) window.addEventListener('load', function () { if (!KB.ready && tut.hidden) openTut(); });
   HM.sound.setBgm({ bpm: 88, vol: 0.018, chords: [[261.63, 329.63, 392.0], [293.66, 349.23, 440.0], [246.94, 293.66, 392.0], [261.63, 329.63, 392.0]], pattern: [0, 1, 2, 1, 0, 2, 1, 2] });
 
   /* ---------- はじまり：とじていた あいだの ぶん ---------- */
@@ -545,7 +561,7 @@
   paint();
   afterGain();
   save();
-  if (!HM.store.tutorialSeen('puchi') && !$('#okaeri').classList.contains('open')) { tut.hidden = false; runTut(); }
+  if (!HM.store.tutorialSeen('puchi') && !$('#okaeri').classList.contains('open')) openTut();
 
   /* ---------- テスト用の窓口（遊びには つかわない） ---------- */
   window.__puchi = {

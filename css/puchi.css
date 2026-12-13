@@ -156,3 +156,13 @@ html, body { height: 100%; }
   .pc .bar .title-logo { font-size: 20px !important; }
   .pc .bar .iconbtn { width: 40px; height: 40px; }
 }
+
+/* キュッポ工房の帯（キット https://kenji111w-tech.github.io/kit/ が入れる。読めないときは場所をとらない） */
+.other-games-slot:empty { display: none; }
+/* 右下の刻印（30px）が いちばん下のボタンに 重ならないように、その分だけ 下をあける */
+@media (min-height: 641px) { body:has(.kyb-stamp) .pc { padding-bottom: calc(44px + var(--sab)); } }
+/* 低い画面：帯の分だけ すき間と 竜の舞台を 少し詰めて、ボタンを 画面に おさめる（刻印は js で隠す） */
+@media (max-height: 640px) {
+  .pc:has(.kyb-slot-filled) { gap: 4px; }
+  .pc:has(.kyb-slot-filled) .stage { min-height: 104px; }
+}
