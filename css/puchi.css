@@ -166,3 +166,48 @@ html, body { height: 100%; }
   .pc:has(.kyb-slot-filled) { gap: 4px; }
   .pc:has(.kyb-slot-filled) .stage { min-height: 104px; }
 }
+
+/* --- KYUPPO UI（dark）に合わせた 竜の巣 だけの調整（見た目のみ） --- */
+/* 黄色は「次の卵を育てる」と いいこと（成竜・ラッキー）だけ。魔素・ボタンの絵・成長バーは 落ち着いた色に */
+:root[data-kyu-theme] .wallet { border-radius: var(--kyu-r); }
+:root[data-kyu-theme] .wallet b { color: var(--kyu-ink); }
+:root[data-kyu-theme] .act .ai { color: var(--kyu-ink-2); }
+:root[data-kyu-theme] .grow { border-radius: var(--kyu-r); }
+:root[data-kyu-theme] .gbar { border-radius: 8px; }
+:root[data-kyu-theme] .gbar i { background: linear-gradient(90deg, #5d6371, #aeb4bf); }
+:root[data-kyu-theme] .gbar span { text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+:root[data-kyu-theme] .steps li.now i { background: var(--kyu-ink); border-color: var(--kyu-ink); color: var(--kyu-bg); }
+:root[data-kyu-theme] .stage { border-radius: var(--kyu-r-lg); border-color: var(--kyu-line); }
+:root[data-kyu-theme] .say { border-left-color: var(--kyu-ink-2); border-radius: 10px; }
+:root[data-kyu-theme] .adult-box { border-radius: var(--kyu-r); border-color: var(--kyu-key); }
+:root[data-kyu-theme] .seg-btn { border-radius: 10px; }
+:root[data-kyu-theme] .seg-btn.on { box-shadow: inset 0 -2px 0 var(--kyu-ink-2); }
+:root[data-kyu-theme] .wallet-line b, :root[data-kyu-theme] .food-ico.up b, :root[data-kyu-theme] .tp-num { color: var(--kyu-ink); }
+:root[data-kyu-theme] .food-ico.up { border-color: var(--kyu-line); }
+:root[data-kyu-theme] .shop-item, :root[data-kyu-theme] .dex-item { border-radius: var(--kyu-r); }
+:root[data-kyu-theme] .dex-item.got { border-color: var(--kyu-ink-2); }
+:root[data-kyu-theme] .dex-text .hint { color: var(--kyu-ink-2); }
+/* 刻印の余白：プレイ画面に data-kyuppo-play が無い（放置型でずっと出ている）ので、刻印が見える高さ（641px〜）では
+   いつも 下に --kyu-stamp-room をとる（640px 以下は 既存の js が刻印を隠す） */
+@media (min-height: 641px) {
+  :root[data-kyu-theme] body:has(.kyb-stamp) .pc { padding-bottom: calc(6px + var(--kyu-stamp-room) + var(--sab)); }
+}
+/* 成竜の箱が出ているときは 竜の舞台を少し低く（下のボタンを画面に入れる） */
+:root[data-kyu-theme] .pc:has(.adult-box:not([hidden])) .stage { min-height: 200px; }
+/* 375x667 などの低めの画面：成竜の箱が出ても 下のボタンまで 1画面に入るように 詰める */
+@media (max-height: 700px) {
+  :root[data-kyu-theme] .pc .bar .title-logo small, :root[data-kyu-theme] .rate { display: none; }
+  :root[data-kyu-theme] .pc .bar .title-logo { font-size: 20px !important; }
+  :root[data-kyu-theme] .pc .bar .iconbtn { width: 40px; height: 40px; }
+  :root[data-kyu-theme] .stage { min-height: 140px; }
+  :root[data-kyu-theme] .pc:has(.adult-box:not([hidden])) .stage { min-height: 104px; }
+  :root[data-kyu-theme] .act { min-height: 50px; flex-direction: row; gap: 4px; font-size: 16px; padding: 4px; }
+  :root[data-kyu-theme] .act .ai .ico { width: 24px; height: 24px; }
+  :root[data-kyu-theme] .act small { margin-left: 2px; }
+  :root[data-kyu-theme] .adult-box { padding: 6px 8px; }
+  :root[data-kyu-theme] .adult-box p { font-size: 14px; margin-bottom: 4px; }
+  :root[data-kyu-theme] .adult-box .btn { min-height: 48px; font-size: 18px; }
+  :root[data-kyu-theme] .grow { padding: 4px 8px 6px; }
+  :root[data-kyu-theme] .steps { margin-bottom: 4px; }
+}
+@media (max-height: 700px) and (min-height: 641px) { :root[data-kyu-theme] .pc { gap: 6px; } }
