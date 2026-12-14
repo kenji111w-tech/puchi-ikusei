@@ -563,6 +563,199 @@
   save();
   if (!HM.store.tutorialSeen('puchi') && !$('#okaeri').classList.contains('open')) openTut();
 
+  /* ---------- 今日の試練（1日1回）・結果を画像で保存 ----------
+   * 竜の巣は 遊ぶ回数の決まった「1回」が無いので、本編とは別の 小さな挑戦を 1日1回だけ 用意した。
+   *  - 20秒、3×3 の魔晶のうち 光ったものに触れる（黒い晶・光っていない晶に触れると 0.6秒しびれる）。
+   *  - 光る順番と黒い晶は 日本時間の日付で決まる（KyuDaily.rng）＝どの端末でも 同じ日は 同じ並び。
+   *  - 始めた時点で その日の1回は使ったことになる（とちゅうで閉じても）。
+   *  - 結果は 記録と「証」（金・銀・銅：見た目の称号）だけ。魔素・育ち・強化・図鑑・加護には いっさい 触れない
+   *    （本編の保存 puchi-ikusei.v2 は変えない。今日の分は puchi-ikusei.daily、ベストは puchi-ikusei.trial）。 */
+  var KD = window.KyuDaily;
+  var TR = { SEC: 20, NUMB: 600, DARK: 0.3, RANKS: [[35, 3, '金の証'], [25, 2, '銀の証'], [15, 1, '銅の証'], [0, 0, '見習い']], KEY: 'puchi-ikusei.daily', BEST: 'puchi-ikusei.trial' };
+  var trSlot = KD ? KD.slot(TR.KEY) : null;
+  function trBest() { try { var v = JSON.parse(localStorage.getItem(TR.BEST) || 'null'); return v && typeof v === 'object' ? { best: Math.max(0, +v.best || 0), days: Math.max(0, +v.days || 0), gold: Math.max(0, +v.gold || 0) } : { best: 0, days: 0, gold: 0 }; } catch (e) { return { best: 0, days: 0, gold: 0 }; } }
+  function trRank(h) { for (var i = 0; i < TR.RANKS.length; i++) if (h >= TR.RANKS[i][0]) return TR.RANKS[i]; return TR.RANKS[TR.RANKS.length - 1]; }
+  function trSeed(date) { return KD.hash('puchi-trial-daily-' + date); }
+  /* その日の 並び：[光る晶, 黒い晶(-1=なし)] を n 個 */
+  function trSeq(date, n) {
+    var r = KD.rng(trSeed(date)), out = [], prev = -1;
+    for (var i = 0; i < n; i++) {
+      var t; do { t = Math.floor(r() * 9); } while (t === prev);
+      var d = -1;
+      if (r() < TR.DARK) { do { d = Math.floor(r() * 9); } while (d === t); }
+      out.push([t, d]); prev = t;
+    }
+    return out;
+  }
+  $('#modals').insertAdjacentHTML('beforeend', '<div class="modal" id="trial" hidden role="dialog" aria-modal="true" aria-labelledby="trial-title"><div class="sheet">' +
+    '<h2 id="trial-title">今日の試練</h2>' +
+    '<p class="tr-note" id="tr-note">20秒、<b>光る魔晶</b>に触れる。黒い晶や光っていない晶に触れると 少ししびれる。1日1回・竜の育ちや魔素には影響しない（記録と証だけ）</p>' +
+    '<div class="tr-hud" id="tr-hud"><span>残り <b id="tr-time">20.0</b>秒</span><span>魔晶 <b id="tr-hits">0</b></span></div>' +
+    '<div class="tr-grid off" id="tr-grid">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return '<button class="tr-cell" data-i="' + i + '" aria-label="魔晶 ' + (i + 1) + '"><i></i></button>'; }).join('') + '</div>' +
+    '<div class="tr-res" id="tr-res" hidden></div>' +
+    '<div class="tr-btns"><button class="btn" id="tr-close">閉じる</button><button class="btn primary" id="tr-start">はじめる</button></div>' +
+    '</div></div>');
+  var T = null; // 試練の あいだだけ
+  function trPaintBtn() {
+    var b = $('#open-trial');
+    if (!KD) { b.hidden = true; return; }
+    var r = trSlot.today();
+    b.classList.toggle('done', !!(r && r.started));
+    $('#trial-sub').textContent = r && r.done ? '魔晶 ' + r.score : r && r.started ? '済' : '';
+  }
+  /* 結果のときは 盤を隠して 結果と ボタンを 1画面に */
+  function trBoard(on) { $('#tr-grid').hidden = !on; $('#tr-hud').hidden = !on; $('#tr-note').hidden = !on; }
+  function trCells() { return document.querySelectorAll('#tr-grid .tr-cell'); }
+  function trShowStep() {
+    var s = T.seq[T.k];
+    [].forEach.call(trCells(), function (c, i) { c.classList.toggle('lit', i === s[0]); c.classList.toggle('dark', i === s[1]); });
+  }
+  function trSetPlaying(on) { try { var k = window.KyuppoBrand; if (k && k.setPlaying) k.setPlaying(on || !!(kyuLow && kyuLow.matches)); } catch (e) {} }
+  function trOpen() {
+    HM.sound.play('tap');
+    if (T) return;
+    var r = trSlot.today();
+    $('#tr-res').hidden = true; trBoard(true);
+    $('#tr-time').textContent = TR.SEC.toFixed(1); $('#tr-hits').textContent = '0';
+    [].forEach.call(trCells(), function (c) { c.classList.remove('lit', 'dark'); });
+    if (r && r.done) trResult(r, false);
+    else if (r && r.started) { trBoard(false); $('#tr-res').hidden = false; $('#tr-res').innerHTML = '<p>今日の試練は もう挑みました（とちゅうで閉じた）。また あした</p>'; }
+    $('#tr-start').hidden = !!(r && r.started);
+    HM.openModal('trial');
+  }
+  function trStart() {
+    var r = trSlot.today();
+    if (r && r.started) { trOpen(); return; }
+    var date = KD.jstDate();
+    trSlot.start({ seed: trSeed(date) });
+    T = { date: date, seq: trSeq(date, 400), k: 0, hits: 0, miss: 0, combo: 0, maxCombo: 0, t0: performance.now(), numbUntil: 0 };
+    $('#tr-start').hidden = true; $('#tr-res').hidden = true;
+    $('#tr-grid').classList.remove('off');
+    trShowStep(); trPaintBtn();
+    HM.sound.play('hatch');
+    T.timer = setInterval(trTick, 100);
+  }
+  function trTick() {
+    if (!T) return;
+    var left = TR.SEC - (performance.now() - T.t0) / 1000;
+    if ($('#trial').hidden) left = 0; // とちゅうで 閉じた：そこまでで おしまい
+    $('#tr-time').textContent = Math.max(0, left).toFixed(1);
+    $('#tr-grid').classList.toggle('numb', performance.now() < T.numbUntil);
+    if (left <= 0) trEnd();
+  }
+  function trTap(i) {
+    if (!T || performance.now() < T.numbUntil) return;
+    var s = T.seq[T.k];
+    if (i === s[0]) {
+      T.hits++; T.combo++; if (T.combo > T.maxCombo) T.maxCombo = T.combo;
+      T.k = Math.min(T.k + 1, T.seq.length - 1);
+      HM.sound.play('puni', T.combo);
+      $('#tr-hits').textContent = T.hits;
+      trShowStep();
+    } else {
+      T.miss++; T.combo = 0; T.numbUntil = performance.now() + TR.NUMB;
+      HM.vibrate && HM.vibrate(30);
+      $('#tr-grid').classList.add('numb');
+    }
+  }
+  $('#tr-grid').addEventListener('pointerdown', function (e) {
+    var c = e.target.closest('.tr-cell'); if (!c) return;
+    e.preventDefault(); trTap(+c.getAttribute('data-i'));
+  });
+  $('#tr-grid').addEventListener('click', function (e) {
+    if (e.detail !== 0) return; // キーボード
+    var c = e.target.closest('.tr-cell'); if (c) trTap(+c.getAttribute('data-i'));
+  });
+  function trEnd() {
+    var my = T; T = null;
+    clearInterval(my.timer);
+    if ($('#trial').hidden) { trSetPlaying(false); kyuSync(); }
+    $('#tr-grid').classList.add('off'); $('#tr-grid').classList.remove('numb');
+    [].forEach.call(trCells(), function (c) { c.classList.remove('lit', 'dark'); });
+    var rk = trRank(my.hits);
+    var b = trBest(), first = !trSlot.today() || !trSlot.today().done;
+    var rec = trSlot.finish({ score: my.hits, miss: my.miss, combo: my.maxCombo, rank: rk[1] });
+    var isBest = false;
+    if (first) {
+      isBest = b.days > 0 && my.hits > b.best;
+      b.best = Math.max(b.best, my.hits); b.days++; if (rk[1] === 3) b.gold++;
+      try { localStorage.setItem(TR.BEST, JSON.stringify(b)); } catch (e) {}
+    }
+    HM.sound.play('end');
+    trPaintBtn();
+    if (!$('#trial').hidden) trResult(rec, isBest);
+  }
+  function trResult(r, isBest) {
+    var rk = trRank(r.score), b = trBest();
+    trBoard(false);
+    $('#tr-res').hidden = false;
+    $('#tr-res').innerHTML = '<div class="tr-big" id="tr-score">' + r.score + '<small style="font-size:18px">晶</small></div>' +
+      '<p class="tr-rank">' + rk[2] + (isBest ? '・自己ベスト更新' : '') + '</p>' +
+      '<p class="muted">しびれ ' + (r.miss || 0) + '回・最大連続 ' + (r.combo || 0) + '・ベスト ' + b.best + '・挑んだ日 ' + b.days + '日</p>' +
+      '<p class="muted">また あした。竜の育ちには 影響しません</p>' +
+      '<button class="btn wide card-btn" id="tr-card" style="margin-top:8px">結果を画像で保存</button>';
+    $('#tr-start').hidden = true;
+    var info = { date: r.date || KD.jstDate(), r: r, rk: rk, isBest: isBest };
+    trCardInfo = info;
+    prepPetImg();
+    $('#tr-card').addEventListener('click', function () {
+      HM.sound.play('tap');
+      var c = makeTrialCard(); if (c) KD.save(c, 'puchi-ikusei-' + info.date + '-trial-' + r.score + '.png', '竜の巣 今日の試練', '竜の巣 今日の試練 ' + r.score + '晶（' + rk[2] + '）');
+    });
+  }
+  /* 試練の画面が 出ている間は 右下の刻印を隠す（下の「はじめる」「画像で保存」に かからないように）。閉じたら もどす（遊んでいる途中なら そこで おしまい） */
+  if (window.MutationObserver) new MutationObserver(function () {
+    if ($('#trial').hidden) { if (T) trEnd(); trSetPlaying(false); kyuSync(); } else trSetPlaying(true);
+  }).observe($('#trial'), { attributes: true, attributeFilter: ['hidden'] });
+  $('#open-trial').addEventListener('click', trOpen);
+  $('#tr-start').addEventListener('click', trStart);
+  $('#tr-close').addEventListener('click', function () { HM.sound.play('tap'); HM.closeModal('trial'); if (T) trEnd(); });
+
+  /* 結果の画像：竜の絵（SVG → 画像）を 前もって 用意しておく（押したときに すぐ保存できるように） */
+  var CARD_THEME = { bg: '#15171C', line: '#1E2128', ink: '#EDEEF0', sub: '#979DA9', panel: '#1C1F26' };
+  var petImg = null, trCardInfo = null;
+  function prepPetImg() {
+    var p = S.pet, svg = HM.petSVG({ stage: p.stage, lean: lean(), sp: curSpecies(), mood: p.stage >= 3 ? 'happy' : 'normal' }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
+    var img = new Image();
+    img.onload = function () { img.ok = true; };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    petImg = img;
+    return img;
+  }
+  function artPet(x, y, size) {
+    return function (g) {
+      g.save();
+      var gr = g.createRadialGradient(x + size / 2, y + size / 2, 10, x + size / 2, y + size / 2, size * 0.6);
+      gr.addColorStop(0, 'rgba(111,211,255,0.22)'); gr.addColorStop(1, 'rgba(111,211,255,0)');
+      g.fillStyle = gr; g.fillRect(x - 40, y - 40, size + 80, size + 80);
+      if (petImg && petImg.ok) g.drawImage(petImg, x, y, size, size);
+      g.restore();
+    };
+  }
+  function petName() { var p = S.pet; return p.name || (p.stage >= 3 ? SPB[p.sp].name : C.STAGES[p.stage]); }
+  function makeTrialCard() {
+    if (!KD || !trCardInfo) return null;
+    var i = trCardInfo, r = i.r;
+    return KD.card({ game: '竜の巣', mode: '今日の試練', date: i.date, score: r.score, unit: '晶', stars: i.rk[1], starMax: 3, newBest: i.isBest, theme: CARD_THEME, lineMax: 370,
+      lines: [i.rk[2], 'しびれ ' + (r.miss || 0) + '回・最大連続 ' + (r.combo || 0), '見守った竜：' + petName()], art: artPet(420, 400, 260) });
+  }
+  function makeAdultCard() {
+    if (!KD || S.pet.stage < 3) return null;
+    var p = S.pet, sp = SPB[p.sp];
+    return KD.card({ game: '竜の巣', mode: '成竜', date: HM.today(), score: S.raised, unit: '頭目', theme: CARD_THEME, lineMax: 360,
+      lines: ['「' + (p.name || sp.name) + '」は ' + sp.name + ' に', '図鑑 ' + Object.keys(S.dex).length + '/' + SP.length + '・加護 ×' + bless().toFixed(2), '累計魔素 ' + big(S.total)], art: artPet(380, 380, 320) });
+  }
+  $('#adult-card').hidden = !KD;
+  $('#adult-card').addEventListener('pointerdown', function () { if (S.pet.stage >= 3) prepPetImg(); });
+  $('#adult-card').addEventListener('click', function () {
+    if (S.pet.stage < 3) return;
+    HM.sound.play('tap');
+    function go() { var c = makeAdultCard(); if (c) KD.save(c, 'puchi-ikusei-' + HM.today() + '-adult-' + S.pet.sp + '.png', '竜の巣', '竜の巣 ' + SPB[S.pet.sp].name + 'に育った'); }
+    if (petImg && petImg.ok) go(); else { prepPetImg().onload = function () { this.ok = true; go(); }; }
+  });
+  trPaintBtn();
+  if (S.pet.stage >= 3) prepPetImg();
+
   /* ---------- テスト用の窓口（遊びには つかわない） ---------- */
   window.__puchi = {
     C: C,
@@ -577,6 +770,12 @@
     buy: buy, price: price, need: need, speciesFor: speciesFor, setName: setName,
     setHour: function (h) { fakeHour = h; paintPet(true); },
     stopTimers: function () { clearInterval(tickT); clearInterval(saveT); },
-    save: save
+    save: save,
+    trSeq: function (date, n) { return trSeq(date, n || 20); },
+    trial: function () { return T ? { k: T.k, hits: T.hits, miss: T.miss, step: T.seq[T.k], numb: performance.now() < T.numbUntil } : null; },
+    trialEnd: function () { if (T) { T.t0 = performance.now() - TR.SEC * 1000; trTick(); } },
+    trialCard: function () { return makeTrialCard(); },
+    adultCard: function () { return makeAdultCard(); },
+    petImgReady: function () { return !!(petImg && petImg.ok); }
   };
 })();

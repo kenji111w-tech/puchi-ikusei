@@ -24,7 +24,7 @@
   <div class="other-games-slot" id="other-games-slot"></div>
   <div class="bar">
     <h1 class="title-logo"><small>DRAGON NEST</small>竜の巣</h1>
-    <button class="iconbtn" id="open-settings" aria-label="設定"></button>
+    <div class="bar-r"><button class="btn small trial-btn" id="open-trial"><span>今日の試練</span><small id="trial-sub"></small></button><button class="iconbtn" id="open-settings" aria-label="設定"></button></div>
   </div>
 
   <div class="status">
@@ -49,7 +49,7 @@
 
   <div class="adult-box" id="adult-box" hidden>
     <p id="adult-text"></p>
-    <button class="btn primary wide" id="new-egg">次の卵を育てる</button>
+    <div class="adult-btns"><button class="btn primary" id="new-egg">次の卵を育てる</button><button class="btn card-btn" id="adult-card">結果を<br>画像で保存</button></div>
   </div>
 
   <div class="acts">
@@ -68,6 +68,7 @@
 <div id="modals"></div>
 
 <script>window.HM_APP = { id: 'puchi', key: 'puchi-ikusei.v2', legacyKey: 'hima.v1' };</script>
+<script src="js/kyu-daily.js"></script>
 <script src="js/core.js"></script>
 <script src="js/games.js"></script>
 <script src="js/sound.js"></script>

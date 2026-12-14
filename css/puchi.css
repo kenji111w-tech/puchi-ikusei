@@ -211,3 +211,35 @@ html, body { height: 100%; }
   :root[data-kyu-theme] .steps { margin-bottom: 4px; }
 }
 @media (max-height: 700px) and (min-height: 641px) { :root[data-kyu-theme] .pc { gap: 6px; } }
+
+/* ---------- 今日の試練（1日1回のミニ挑戦。竜の育ちには 影響しない）・結果を画像で保存 ---------- */
+.bar-r { display: flex; align-items: center; gap: 8px; }
+.trial-btn { min-height: 40px; padding: 2px 10px; display: flex; flex-direction: column; line-height: 1.15; font-size: 14px; font-weight: 800; }
+.trial-btn small { font-size: 11px; font-weight: 600; color: var(--ink-2); }
+.trial-btn small:empty { display: none; }
+.trial-btn.done { opacity: .78; }
+.adult-btns { display: flex; gap: 8px; }
+.adult-btns #new-egg { flex: 1 1 auto; }
+:root .adult-box .adult-btns .card-btn { flex: 0 0 auto; font-size: 13px; line-height: 1.2; padding: 4px 10px; font-weight: 700; }
+.adult-btns #new-egg { white-space: nowrap; }
+@media (max-width: 350px) { :root .adult-box .adult-btns #new-egg { font-size: 16px; padding: 4px 8px; } :root .adult-box .adult-btns .card-btn { font-size: 12px; padding: 4px 6px; } }
+.tr-note { margin: 0 0 8px; font-size: 14px; color: var(--ink-2); }
+.tr-hud { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; margin-bottom: 8px; }
+.tr-hud b { font-family: var(--num); font-size: 24px; }
+.tr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto 10px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.tr-cell { aspect-ratio: 1; border-radius: 14px; border: 2px solid var(--kyu-line, #2a2e37); background: #1a1d24; display: grid; place-items: center; padding: 0; }
+.tr-cell i { width: 42%; height: 58%; clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%); background: #3a3f4b; transition: background .08s; }
+.tr-cell.lit { border-color: #8fd8ff; box-shadow: 0 0 18px -4px #6fd3ff; }
+.tr-cell.lit i { background: linear-gradient(160deg, #e8fbff, #6fd3ff 55%, #2b7fb8); }
+.tr-cell.dark i { background: linear-gradient(160deg, #6b4a8a, #2a1838); box-shadow: 0 0 0 2px #a070d0; }
+.tr-grid.numb .tr-cell { opacity: .45; }
+.tr-grid.off .tr-cell { pointer-events: none; }
+.tr-res { text-align: center; margin-bottom: 8px; }
+.tr-res .tr-big { font-family: var(--num); font-size: 44px; font-weight: 800; line-height: 1.1; }
+.tr-res p { margin: 2px 0; }
+.tr-res .tr-rank { font-weight: 800; }
+.tr-btns { display: flex; gap: 8px; }
+.tr-btns .btn { flex: 1; min-height: 48px; }
+@media (max-width: 350px) { .trial-btn { padding: 2px 6px; font-size: 13px; } }
+.tr-grid[hidden], .tr-hud[hidden], .tr-note[hidden] { display: none; }
+@media (max-height: 640px) { .tr-grid { max-width: 240px; gap: 6px; } .tr-note { font-size: 13px; } }
