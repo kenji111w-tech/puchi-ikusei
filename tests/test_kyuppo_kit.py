@@ -130,7 +130,7 @@ with sync_playwright() as p:
         bad = pg.evaluate(OVERLAP_JS)
         ok(not bad, tag + ' 帯がほかのボタン・文字に重ならない／はみ出さない', bad)
         if h > 640:
-            ok(pg.evaluate("(()=>{const s=document.querySelector('.kyb-stamp');return !!s&&getComputedStyle(s).opacity!=='0'&&!s.classList.contains('kyb-hide')})()"), tag + ' 右下の刻印が出る（スタート画面）')
+            ok(pg.evaluate("(()=>{const s=document.querySelector('.kyb-stamp');if(!s||s.classList.contains('kyb-hide'))return false;if(s.classList.contains('kyb-dodge')){const r=s.getBoundingClientRect(),m=6;return [...document.querySelectorAll('button,a,[role=button],input,select,label,[onclick]')].some(e=>{if(!e.getClientRects().length)return false;const q=e.getBoundingClientRect();return q.left<r.right+m&&q.right>r.left-m&&q.top<r.bottom+m&&q.bottom>r.top-m})}return getComputedStyle(s).opacity!=='0'})()"), tag + ' 右下の刻印が出る（スタート画面。下にボタンがあれば よけて消える＝キット 1.2.0）')
             ok(pg.evaluate(STAMP_CLEAR_JS), tag + ' 刻印が ボタンに重ならない', pg.evaluate(STAMP_CLEAR_JS))
         else:  # 竜の巣：この画面が そのまま遊ぶ画面。低い画面では 刻印が いちばん下のボタンの文字に かかるので 隠す
             ok(pg.evaluate("document.querySelector('.kyb-stamp').classList.contains('kyb-hide')"), tag + ' 低い画面では 右下の刻印を隠す（いちばん下のボタンに かかるため）')
