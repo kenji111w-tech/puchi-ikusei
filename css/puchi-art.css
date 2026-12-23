@@ -1,0 +1,121 @@
+/* 竜の巣 磨き（KYUPPO WORKS 設定書 v1・大人＝ダーク）：夜の 地 #14121C〜#1F1B2E・金 #E9B949・青緑 #3FB8A8・ワイン #A8324A・生成り #F3EBDD。
+   kyu-ui.css の あとに 読む。見た目だけ（ルール・数字・記録には さわらない） */
+:root[data-kyu-theme="dark"] {
+  --kyu-bg: #14121C; --kyu-bg-2: #19161F; --kyu-surface: #1F1B2E; --kyu-surface-2: #2A2438; --kyu-line: #3A3150;
+  --kyu-ink: #F3EBDD; --kyu-ink-2: #A99FB5;
+  --pu-gold: #E9B949; --pu-gold-lo: #9A7322; --pu-teal: #3FB8A8; --pu-wine: #A8324A;
+}
+:root[data-kyu-theme="dark"] body { background: radial-gradient(120% 60% at 50% 0%, #241E33 0%, #14121C 60%) fixed, #14121C; }
+
+/* タイトル：金の しるし＋金の 文字 */
+.pc .bar .title-logo { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.title-mark { grid-row: 1 / span 2; width: 30px; height: 30px; filter: drop-shadow(0 0 6px rgba(233, 185, 73, .45)); }
+.title-mark svg { width: 100%; height: 100%; display: block; }
+:root[data-kyu-theme="dark"] .title-logo { background: linear-gradient(180deg, #FFF3CF 0%, #E9B949 55%, #B98A2A 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-kyu-theme="dark"] .title-logo small { color: var(--pu-gold); -webkit-text-fill-color: var(--pu-gold); opacity: .8; }
+
+/* HUD：魔素（金の 数字＋結晶）・名前 */
+.wallet { position: relative; padding-left: 30px; border-color: #4A3F5C; background: linear-gradient(180deg, #262036, #1C1828); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
+.wallet::before { content: ""; position: absolute; left: 9px; top: 50%; width: 14px; height: 20px; transform: translateY(-50%);
+  clip-path: polygon(50% 0, 100% 32%, 78% 100%, 22% 100%, 0 32%); background: linear-gradient(160deg, #E8FFF9, #3FB8A8 55%, #1F6F66); filter: drop-shadow(0 0 4px #3FB8A8); }
+.wallet b { color: var(--pu-gold); text-shadow: 0 0 10px rgba(233, 185, 73, .35); }
+.who-box b { color: var(--kyu-ink); letter-spacing: .04em; }
+.who-box small { color: var(--pu-gold); opacity: .85; }
+
+/* 舞台：洞窟の 巣（背景は js の SVG） */
+.stage { background: #1B1726; border-color: #4A3F5C; box-shadow: inset 0 0 0 1px rgba(233, 185, 73, .12), 0 10px 30px rgba(0, 0, 0, .35); }
+.night .stage { background: #120F1C; }
+.sky { position: absolute; inset: 0; }
+.sky::before, .sky::after, .night .stage::before { content: none !important; display: none; }
+.nest-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nest-bg .win { fill: #6F93BE; }
+.nest-bg .bg-night { display: none; }
+.night .nest-bg .bg-day { display: none; }
+.night .nest-bg .bg-night { display: inline; }
+.night .nest-bg .win { fill: #0E1430; }
+.night .nest-bg { filter: brightness(.78) saturate(.9); }
+.nest-bg .tw { animation: pu-tw 3.2s ease-in-out infinite; }
+.nest-bg .crys { animation: pu-crys 4s ease-in-out infinite; }
+@keyframes pu-tw { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes pu-crys { 0%, 100% { opacity: .75; filter: drop-shadow(0 0 2px #3FB8A8); } 50% { opacity: 1; filter: drop-shadow(0 0 7px #3FB8A8); } }
+.pet { filter: drop-shadow(0 0 14px rgba(233, 185, 73, .14)); }
+.night .pet { filter: drop-shadow(0 0 12px rgba(120, 140, 255, .14)); }
+.pet .pet-svg { animation: pu-idle 2.4s ease-in-out infinite; transform-origin: 50% 92%; }
+.pet.puni .pet-svg { animation: puni .22s ease-out, pu-idle 2.4s ease-in-out .22s infinite; }
+.pet.grown .pet-svg { animation: growfx .8s ease-out, pu-idle 2.4s ease-in-out .8s infinite; }
+@keyframes pu-idle { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-1.5%) scale(.99, 1.012); } }
+.zzz { color: #C9C2FF; text-shadow: 0 0 8px rgba(160, 150, 255, .6); }
+.say { background: rgba(20, 18, 28, .9); border-color: #4A3F5C; border-left-color: var(--pu-gold); color: var(--kyu-ink); }
+.clock { background: rgba(20, 18, 28, .7); color: var(--kyu-ink-2); }
+.pnum { color: #FFF3CF; text-shadow: 0 0 10px rgba(233, 185, 73, .6), 0 2px 6px rgba(0, 0, 0, .8); }
+.pnum.lucky { color: var(--pu-gold); }
+
+/* 進化：金の 光が ひろがる（動きを減らす ときは 光るだけ） */
+.stage::after { content: ""; position: absolute; inset: -30%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle at 50% 52%, rgba(255, 243, 207, .9) 0, rgba(233, 185, 73, .45) 18%, transparent 46%),
+    repeating-conic-gradient(from 0deg at 50% 52%, rgba(233, 185, 73, .22) 0 6deg, transparent 6deg 22deg); }
+.stage.evo::after { animation: pu-evo 2s ease-out; }
+@keyframes pu-evo { 0% { opacity: 0; transform: scale(.4) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15) rotate(40deg); } }
+
+/* 成長の 段（宝石）と 棒（金） */
+.grow { background: linear-gradient(180deg, #221D30, #1C1828); border-color: #3A3150; }
+.steps li i { border-radius: 50%; border-color: #6A5F80; }
+.steps li.done i { background: var(--pu-teal); border-color: var(--pu-teal); color: #0C2420; box-shadow: 0 0 6px rgba(63, 184, 168, .6); }
+.steps li.now i { background: var(--pu-gold); border-color: var(--pu-gold); color: #2A1E08; box-shadow: 0 0 8px rgba(233, 185, 73, .7); }
+.steps li.now { color: #FFF3CF; }
+.gbar { background: #14121C; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6); border: 1px solid #3A3150; }
+:root[data-kyu-theme] .gbar i { background: linear-gradient(90deg, #6A4A14, #C99A38 70%, #E9C978); }
+.gbar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%); background-size: 220% 100%; animation: pu-shine 3.2s ease-in-out infinite; }
+@keyframes pu-shine { 0% { background-position: 120% 0; } 60%, 100% { background-position: -120% 0; } }
+
+/* 成竜の 箱：金の ふち・キュッポ */
+.adult-box { border-color: var(--pu-gold); background: linear-gradient(160deg, #3A1C2A 0%, #1F1B2E 60%); box-shadow: 0 0 22px -6px rgba(233, 185, 73, .5); }
+.kyu-helper { display: block; width: 44px; height: 44px; }
+/* 成竜に なったら 舞台の 右下で キュッポが えっへん（場所を とらない） */
+.adult-kyu { position: absolute; right: 8px; bottom: 6px; pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.adult-kyu[hidden] { display: none; }
+.adult-kyu .kyu-helper { width: 48px; height: 48px; }
+
+/* 下の ボタンの 絵の 色を 金に */
+:root[data-kyu-theme] .act .ai { color: var(--pu-gold); }
+
+/* 餌の 絵 */
+.food-ico { background: radial-gradient(circle at 40% 35%, #2A2438, #14121C); }
+.food-ico .food-svg { width: 34px; height: 34px; }
+.shop-pet { float: right; width: 64px; height: 64px; margin: -4px 0 0 6px; }
+.shop-pet svg { width: 100%; height: 100%; }
+.dex-item.got { background: linear-gradient(90deg, rgba(233, 185, 73, .1), transparent 70%), var(--card); }
+
+/* おかえり：竜＋キュッポ */
+.okaeri-art { position: relative; width: 170px; margin: 0 auto; }
+.okaeri-art #okaeri-kyu { position: absolute; right: -14px; bottom: 0; }
+.okaeri-art .kyu-helper { width: 54px; height: 54px; }
+
+/* 今日の試練：魔晶・見守る 竜・結果の キュッポ */
+.tr-hud { align-items: center; }
+.tr-pet { width: 52px; height: 52px; }
+.tr-pet svg { width: 100%; height: 100%; display: block; }
+.tr-cell { background: radial-gradient(circle at 40% 30%, #2A2438, #17141F); border-color: #3A3150; }
+.tr-cell i { background: linear-gradient(160deg, #4A4260, #2A2438); }
+.tr-cell.lit { border-color: #7FE8D8; box-shadow: 0 0 20px -2px rgba(63, 184, 168, .8), inset 0 0 14px rgba(63, 184, 168, .25); }
+.tr-cell.lit i { background: linear-gradient(160deg, #F0FFFB, #7FE8D8 40%, #3FB8A8 70%, #1F6F66); filter: drop-shadow(0 0 6px #3FB8A8); }
+.tr-cell.dark i { background: linear-gradient(160deg, #D86A80, #A8324A 55%, #4A1020); box-shadow: none; filter: drop-shadow(0 0 5px #A8324A); }
+.tr-cell.dark { border-color: #6A2638; }
+.tr-res .tr-big { color: var(--pu-gold); text-shadow: 0 0 14px rgba(233, 185, 73, .4); }
+.tr-kyu { display: flex; justify-content: center; }
+.tr-kyu .kyu-helper { width: 56px; height: 56px; }
+
+@media (max-height: 640px) {
+  .adult-kyu .kyu-helper { width: 36px; height: 36px; }
+  .tr-pet { width: 40px; height: 40px; }
+  .tr-kyu .kyu-helper { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet .pet-svg, .pet.puni .pet-svg, .pet.grown .pet-svg, .nest-bg .tw, .nest-bg .crys, .gbar i::after { animation: none !important; }
+  .stage.evo::after { animation: pu-evo-fade 1.2s ease-out; transform: none; background: radial-gradient(circle at 50% 52%, rgba(255, 243, 207, .7) 0, rgba(233, 185, 73, .3) 20%, transparent 50%); }
+  @keyframes pu-evo-fade { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+}
+/* Zzz は 窓の 月に かからない 左上へ／餌の 画面の はらぺこ竜は 右上に（高さを ふやさない） */
+.zzz { left: 22%; top: 16%; }
+#shop-body { position: relative; }
+.shop-pet { float: none; position: absolute; right: 2px; top: 46px; width: 50px; height: 50px; margin: 0; pointer-events: none; }

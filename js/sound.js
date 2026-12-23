@@ -1,4 +1,4 @@
-/* 効果音とBGM（Web Audio で合成。音声ファイルなし） */
+/* 効果音とBGM（効果音は Web Audio で合成。BGM と 進化の ファンファーレは audio/*.m4a の オリジナル曲。読めないときは 合成の ループ） */
 (function () {
   'use strict';
   var HM = (window.HM = window.HM || {});
@@ -21,12 +21,14 @@
     return ctx;
   }
   // iOS はユーザー操作の中で resume が必要
+  // iOS で 電話・アラームなどで 止まった（interrupted）ときも 次の タップで 戻す。消音スイッチでも 鳴るよう playback に
   function unlock() {
     var c = ensure();
-    if (c && c.state === 'suspended') { try { c.resume(); } catch (e) { /* noop */ } }
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* noop */ }
+    if (c && c.state !== 'running' && !document.hidden) { try { c.resume(); } catch (e) { /* noop */ } }
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
-    window.addEventListener(ev, unlock, { passive: true });
+    window.addEventListener(ev, unlock, { capture: true, passive: true });
   });
 
   function seOn() { return HM.store ? HM.store.settings().se : true; }
@@ -119,10 +121,13 @@
     leave: function (t) { tone(440, t, 0.3, 'triangle', 0.1, null, 220); },
     door: function (t) { tone(1319, t, 0.12, 'sine', 0.09); tone(1047, t + 0.1, 0.18, 'sine', 0.09); },
     /* 共通 */
-    end: function (t) {
-      [523, 659, 784, 1047].forEach(function (f, i) { tone(f, t + i * 0.09, 0.3, 'triangle', 0.12); });
+    end: function (t) {   // ④大きな ほめ：試練の おしまい（1.2 秒・その間 BGM を 小さく）
+      duck(1.6);
+      [587, 740, 880, 1175].forEach(function (f, i) { tone(f, t + i * 0.09, 0.36, 'triangle', 0.11); });
+      [[1, 0.06, 0.8], [2.76, 0.02, 0.5]].forEach(function (p) { tone(1175 * p[0], t + 0.4, p[2], 'sine', p[1]); });
     },
     badge: function (t) {
+      duck(1.2);
       [1568, 2093, 2637, 3136].forEach(function (f, i) { tone(f, t + i * 0.07, 0.2, 'sine', 0.07); });
     },
     chime: function (t, n) { // ③ 正解：キンコン（つづくほど 少し高く）
@@ -138,6 +143,28 @@
       tone(f, t, 0.09, 'sine', 0.16, null, f * 1.9);
     },
     hatch: function (t) { noise(t, 0.08, 0.12, 3000, 1); [659, 784, 988, 1319].forEach(function (f, i) { tone(f, t + 0.1 + i * 0.07, 0.2, 'triangle', 0.1); }); },
+    /* ---- 竜の巣（設定書 v1 の 4つの 家族） ---- */
+    // ①UI：卵・竜に ふれる（魔素の しずく：やわらかい 2音。連打で 少しずつ 上がる）
+    touch: function (t, n) {
+      var k = SCALE[(n || 0) % 8], b = semi(587.33, k);
+      tone(b, t, 0.09, 'sine', 0.1, null, b * 1.5); tone(b * 2.01, t + 0.01, 0.12, 'sine', 0.025);
+    },
+    // ②よい：会心（10倍）：上がる 3音＋きらめき
+    lucky: function (t) { [880, 1175, 1568].forEach(function (f, i) { tone(f, t + i * 0.05, 0.22, 'triangle', 0.09); tone(f * 2.76, t + i * 0.05, 0.12, 'sine', 0.015); }); },
+    // ②よい：試練の 魔晶に 触れた（ガラスの キン。連続で 上がる）
+    gem: function (t, n) {
+      var f = semi(1046.5, SCALE[Math.min(Math.max((n || 1) - 1, 0), 9)]);
+      [[1, 0.08, 0.32], [2.32, 0.025, 0.2], [3.86, 0.012, 0.14]].forEach(function (p) { tone(f * p[0], t, p[2], 'sine', p[1]); });
+    },
+    // ③こまる：しびれた（低い 1音＋ノイズ）
+    numb: function (t) { tone(165, t, 0.24, 'triangle', 0.13, null, 120); noise(t, 0.14, 0.06, 600, 1.2); },
+    // ④大きな ほめ：進化の ファンファーレ（曲の ファイル audio/evolve.m4a。読めないときは 合成）
+    evolve: function (t) {
+      duck(4.6);
+      if (playStinger()) return;
+      [466, 587, 698, 932].forEach(function (f, i) { tone(f, t + i * 0.1, 0.5, 'triangle', 0.11); tone(f / 2, t + i * 0.1, 0.5, 'sawtooth', 0.02); });
+      tone(233, t + 0.4, 1.2, 'triangle', 0.1);
+    },
     coin: function (t) { tone(988, t, 0.07, 'square', 0.05); tone(1319, t + 0.07, 0.18, 'square', 0.05); },
     yum: function (t) { tone(500, t, 0.08, 'sine', 0.12, null, 700); tone(520, t + 0.14, 0.08, 'sine', 0.12, null, 760); },
     snore: function (t) { tone(180, t, 0.5, 'sine', 0.07, null, 140); },
@@ -147,7 +174,47 @@
     }
   };
 
+  /* 曲（設定書 v1）：昼の 巣・試練＝「巣の ひだまり」、夜（20〜6時）の 巣＝「竜の 眠る 洞窟」。進化の ファンファーレ。
+     tools/music/puchi_tracks.py で 作った オリジナル（ループの 曲は 切れ目なし） */
+  var MUS = window.KyuMusic ? window.KyuMusic.create({
+    tracks: { care: { url: 'audio/care.m4a', len: 62.609 }, nest: { url: 'audio/nest.m4a', len: 58.182 } },
+    vol: 0.16, ctx: ensure, preload: { care: ['nest'], nest: ['care'] }
+  }) : null;
+  var musWant = 'care';
+  function musFailed(name) { return !MUS || MUS.info().failed.indexOf(name) >= 0; }
+  function musApply() {
+    if (!MUS) return;
+    MUS.setEnabled(bgmOn());
+    MUS.setTrack(musWant);
+  }
+  var duckT = 0;
+  function duck(sec) {
+    if (!MUS) return;
+    MUS.duck(true); clearTimeout(duckT);
+    duckT = setTimeout(function () { MUS.duck(false); }, sec * 1000);
+  }
+  setTimeout(musApply, 0);
+  // 進化の ファンファーレ（1回だけ 鳴る 短い 曲）：はじめて 音が 出せるように なったら 読んでおく
+  var sting = null, stingLoading = false;
+  function loadStinger() {
+    if (sting || stingLoading || !ctx || !window.fetch) return;
+    stingLoading = true;
+    fetch('audio/evolve.m4a').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (ab) {
+      return new Promise(function (res, rej) { var pr = ctx.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); });
+    }).then(function (b) { sting = b; }).catch(function () { stingLoading = false; });
+  }
+  function playStinger() {
+    if (!sting || !ctx) return false;
+    try { var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sting; g.gain.value = 0.55; s.connect(g); g.connect(master); s.start(ctx.currentTime + 0.02); return true; } catch (e) { return false; }
+  }
+  window.addEventListener('pointerdown', function () { setTimeout(loadStinger, 50); }, { capture: true, passive: true });
+
   HM.sound = {
+    music: function () { return MUS ? MUS.info() : null; },
+    ctx: function () { return ctx; },
+    stingerReady: function () { return !!sting; },
+    /* 場面の 曲：'care'（昼・試練）／'nest'（夜） */
+    scene: function (name) { if (name !== 'care' && name !== 'nest') return; musWant = name; musApply(); },
     play: function (name, arg) {
       if (!seOn()) return;
       var c = ensure();
@@ -156,7 +223,8 @@
     },
     bgmStart: function () {
       bgmWanted = true;
-      if (!bgmOn()) return;
+      musApply();
+      if (!bgmOn() || !musFailed(musWant)) return;   // 曲が 読めないときだけ 今までの 合成の ループ
       var c = ensure();
       if (!c || bgmTimer) return;
       bgmStep = 0;
@@ -169,6 +237,7 @@
     },
     bgmStop: function (keepWanted) {
       if (!keepWanted) bgmWanted = false;
+      musApply();
       if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
       if (ctx && bgmGain) {
         bgmGain.gain.cancelScheduledValues(ctx.currentTime);
@@ -178,10 +247,11 @@
     },
     // 設定を変えたとき鳴っている BGM に反映
     refresh: function () {
+      musApply();
       if (!bgmOn()) HM.sound.bgmStop(true);
-      else if (bgmWanted && !bgmTimer) HM.sound.bgmStart();
+      else if (bgmWanted && !bgmTimer && musFailed(musWant)) HM.sound.bgmStart();
     },
-    isBgmPlaying: function () { return !!bgmTimer; },
+    isBgmPlaying: function () { return !!bgmTimer || (bgmWanted && bgmOn() && !musFailed(musWant)); },
     /* opts: { bpm, chords:[[f,f,f]…], pattern:[…], vol } */
     setBgm: function (opts) {
       if (opts.bpm) STEP = 60 / opts.bpm / 2;
@@ -222,6 +292,6 @@
   document.addEventListener('visibilitychange', function () {
     if (!ctx) return;
     if (document.hidden) { try { ctx.suspend(); } catch (e) { /* noop */ } }
-    else { try { ctx.resume(); } catch (e) { /* noop */ } }
+    else if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) { /* noop */ } }
   });
 })();

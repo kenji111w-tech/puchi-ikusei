@@ -177,7 +177,7 @@
     sheet('dex', '図鑑', '<div id="dex-body"></div><div class="panel"><h3>図鑑を共有</h3><div id="dex-share"></div></div>') +
     sheet('stats', '記録', '<div id="stats-body"></div>') +
     sheet('namebox', '名前をつける', '<p class="name-note">' + C.NAME_MAX + '文字まで</p><input id="name-in" maxlength="' + C.NAME_MAX + '" autocomplete="off" lang="ja"><div class="name-btns"><button class="btn" data-close>やめる</button><button class="btn primary" id="name-ok">決定</button></div>', true) +
-    sheet('okaeri', 'おかえりなさい', '<div class="okaeri"><div id="okaeri-pet"></div><p id="okaeri-text"></p><small id="okaeri-note"></small></div>', false, '受け取る');
+    sheet('okaeri', 'おかえりなさい', '<div class="okaeri"><div class="okaeri-art"><div id="okaeri-pet"></div><span id="okaeri-kyu"></span></div><p id="okaeri-text"></p><small id="okaeri-note"></small></div>', false, '受け取る');
   function sheet(id, title, body, noClose, closeText) {
     return '<div class="modal" id="' + id + '" hidden role="dialog" aria-modal="true" aria-labelledby="' + id + '-title"><div class="sheet">' +
       '<h2 id="' + id + '-title">' + title + '</h2>' + body + (noClose ? '' : '<button class="btn wide' + (closeText ? ' primary' : '') + '" data-close>' + (closeText || '閉じる') + '</button>') + '</div></div>';
@@ -187,6 +187,14 @@
   $('#open-settings').innerHTML = HM.icon.gear;
   $('#ico-food').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L44 30 L32 58 L20 30Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M20 30 H44" stroke="currentColor" stroke-width="4"/></svg>';
   $('#ico-up').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6L56 32H42V58H22V32H8z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>';
+  /* 竜の巣の 背景（洞窟・窓の 空・光る 結晶）と タイトルの しるし */
+  $('#sky').innerHTML = HM.nestBG ? HM.nestBG() : '';
+  $('.title-logo').insertAdjacentHTML('afterbegin', '<span class="title-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 4l5 8l9-3l-3 9l7 4l-8 4l2 9l-9-3l-3 8l-3-8l-9 3l2-9l-8-4l7-4l-3-9l9 3Z" fill="#E9B949" stroke="#5A3E2B" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="21" r="6.5" fill="#1F1B2E" stroke="#5A3E2B" stroke-width="1.4"/><path d="M20 16.5c1.6 2.5 1.6 6.5 0 9c-1.6-2.5-1.6-6.5 0-9Z" fill="#E9B949"/></svg></span>');
+  /* キュッポ（共通リグ）：おかえり・試練の 結果・成竜の 箱で そっと 一言の 顔。<img> で 入れる（リグの 番号「1」が 文字に まざらないように） */
+  function kyuImg(faceName, cls) {
+    if (!window.KyuppoRig) return '';
+    return '<img class="' + (cls || 'kyu-helper') + '" alt="" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.KyuppoRig.svg(faceName || 'normal', { size: 120 })) + '">';
+  }
   $('#ico-dex').innerHTML = '<svg class="ico" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="6" width="44" height="52" rx="4" fill="none" stroke="currentColor" stroke-width="5"/><path d="M20 20h24M20 30h24M20 40h14" stroke="currentColor" stroke-width="4"/></svg>';
 
   function stepsHTML() {
@@ -198,7 +206,7 @@
   var moodUntil = 0, moodNow = 'normal';
   function paintPet(force) {
     var p = S.pet, night = isNight();
-    var mood = Date.now() < moodUntil ? moodNow : (night && p.stage > 0 ? 'sleep' : 'normal');
+    var mood = Date.now() < moodUntil ? moodNow : (night && p.stage > 0 ? 'sleep' : p.stage >= 3 ? 'proud' : 'normal');
     var crack = p.stage === 0 ? (p.exp >= need(1) * 0.4 ? 2 : p.exp >= need(1) * 0.25 ? 1 : 0) : 0;
     var key = [p.stage, lean(), crack, mood, p.stage >= 2 ? curSpecies() : ''].join('|');
     if (force || key !== paintPet.key) {
@@ -209,6 +217,8 @@
     document.body.classList.toggle('night', night);
     $('#zzz').hidden = !(night && p.stage > 0 && mood === 'sleep');
     $('#clock').textContent = (night ? '夜 ' : '昼 ') + hour() + '時';
+    var trEl = document.getElementById('trial');
+    if (!T && (!trEl || trEl.hidden)) HM.sound.scene(night ? 'nest' : 'care');   // 昼は「巣の ひだまり」、夜は「竜の 眠る 洞窟」
   }
   function paint() {
     var p = S.pet;
@@ -228,7 +238,9 @@
       $('#gtext').textContent = '成竜';
     }
     $('#adult-box').hidden = p.stage < 3;
+    $('#adult-kyu').hidden = p.stage < 3;
     if (p.stage >= 3) {
+      $('#adult-kyu').innerHTML = kyuImg('proud');
       $('#adult-text').innerHTML = '<b>' + HM.esc(p.name || SPB[p.sp].name) + '</b> は「' + HM.esc(SPB[p.sp].name) + '」になった。図鑑に登録。<br><small>次の卵を育てると、竜の加護（倍率）が上がる</small>';
     }
     $('#dex-mini').textContent = Object.keys(S.dex).length + '/' + SP.length;
@@ -285,17 +297,21 @@
   function afterGain() {
     while (pendingGrow.length) {
       var g = pendingGrow.shift();
+      HM.sound.play('evolve');   // 進化の ファンファーレ（孵化・若竜・成竜）
+      var st = $('#stage'); st.classList.remove('evo'); void st.offsetWidth; st.classList.add('evo');
+      clearTimeout(afterGain.evoT); afterGain.evoT = setTimeout(function () { st.classList.remove('evo'); }, 2200);
       if (g.stage === 1) {
-        HM.sound.play('hatch'); HM.vibrate([20, 30, 20]);
+        HM.vibrate([20, 30, 20]);
         say('孵化した', 2000);
         setTimeout(function () { if (!S.pet.name && !$('#okaeri').classList.contains('open')) openName(true); }, 900);
       } else if (g.stage === 2) {
-        HM.sound.play('grow'); say('若竜に成長', 2000);
+        say('若竜に成長', 2000);
       } else if (g.stage === 3) {
-        HM.sound.play('best'); HM.vibrate([30, 40, 30]);
+        HM.vibrate([30, 40, 30]);
         say((g.first ? '新種！ ' : '') + SPB[g.sp].name + 'に成長', 2600);
         kyuSay(g.first ? '新しい竜が図鑑に加わりました。立派に育ちましたね' : '成竜になりました。立派に育ちましたね', { pos: 'top' });  // 下の「次の卵を育てる」に かからないように 上に
       }
+      moodNow = g.stage >= 2 ? 'proud' : 'happy'; moodUntil = Date.now() + 2400; setTimeout(function () { paintPet(); }, 2500);
       $('#pet').classList.remove('grown'); void $('#pet').offsetWidth; $('#pet').classList.add('grown');
     }
     checkBadges();
@@ -319,7 +335,7 @@
     if (v > S.bestTap) S.bestTap = v;
     gain(v, 'tap');
     stampOnce();
-    HM.sound.play('puni', tapN);
+    HM.sound.play(lucky ? 'lucky' : 'touch', tapN);
     if (tapN === 1) HM.sound.bgmStart();
     var night = isNight() && S.pet.stage > 0;
     if (night) {
@@ -359,6 +375,7 @@
   function okaeri(v, sec) {
     var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
     $('#okaeri-pet').innerHTML = HM.petSVG({ stage: S.pet.stage, lean: lean(), sp: curSpecies(), mood: isNight() && S.pet.stage > 0 ? 'sleep' : 'happy' });
+    $('#okaeri-kyu').innerHTML = kyuImg(isNight() ? 'sleepy' : 'happy');
     $('#okaeri-text').innerHTML = '留守の間に 魔素 <b id="okaeri-num">' + big(v) + '</b> がたまった';
     $('#okaeri-note').textContent = (h >= 48 ? Math.floor(h / 24) + '日' : h ? h + '時間' : '') + (h >= 48 ? '' : m + '分') + '離れていた' + (sec > C.AWAY_MAX ? '（ためられるのは8時間分まで）' : '');
     HM.openModal('okaeri');
@@ -385,10 +402,11 @@
     var h = '<div class="tabs"><button class="seg-btn' + (tab === 'food' ? ' on' : '') + '" data-tab="food">餌</button><button class="seg-btn' + (tab === 'up' ? ' on' : '') + '" data-tab="up">強化</button></div>';
     h += '<p class="wallet-line">魔素 <b id="shop-wallet">' + big(S.wallet) + '</b></p>';
     if (tab === 'food') {
+      if (S.pet.stage > 0 && S.pet.stage < 3) h += '<div class="shop-pet">' + HM.petHeadSVG(curSpecies(), 'hungry') + '</div>';
       h += '<p class="shop-note">餌で育つ竜の系統が変わる（' + (S.pet.stage >= 3 ? '成竜には与えられない' : '現在：' + (lean() === 'none' ? '餌なし' : C.FOODS[lean()].name + 'が多い')) + '）</p>';
       for (var k in C.FOODS) {
         var f = C.FOODS[k], pr = price(k), dis = S.wallet < pr || S.pet.stage >= 3;
-        h += '<div class="shop-item" data-kind="' + k + '"><span class="food-ico" style="--fc:' + f.color + '"><b>' + f.mark + '</b></span>' +
+        h += '<div class="shop-item" data-kind="' + k + '"><span class="food-ico" style="--fc:' + f.color + '">' + HM.foodSVG(k) + '</span>' +
           '<span class="si-text"><b>' + f.name + '</b><small>与えた数 ' + S.pet.food[k] + '・育ち +' + big(foodExp()) + '</small></span>' +
           '<button class="btn small buy" data-buy="' + k + '"' + (dis ? ' disabled' : '') + '>' + big(pr) + '</button></div>';
       }
@@ -445,7 +463,7 @@
       var d = S.dex[sp.id];
       var hints = d ? sp.hint : S.raised >= C.HINT2 ? sp.hint : S.raised >= C.HINT1 ? [sp.hint[0]] : [];
       h += '<li class="dex-item' + (d ? ' got' : '') + '" data-sp="' + sp.id + '">' +
-        '<span class="dex-pic">' + HM.petSVG({ stage: 3, sp: sp.id, silhouette: !d }) + '</span>' +
+        '<span class="dex-pic">' + HM.petSVG({ stage: 3, sp: sp.id, silhouette: !d, bare: true, mood: d ? 'proud' : 'normal' }) + '</span>' +
         '<span class="dex-text"><b>No.' + (i + 1) + ' ' + (d ? HM.esc(sp.name) + '<small class="yomi">' + HM.esc(sp.yomi) + '</small>' : '？？？') + '</b>' +
         (d ? '<small>育てた ' + d.n + '頭' + (d.name ? '・「' + HM.esc(d.name) + '」' : '') + '・' + HM.esc(d.d) + ' 初登録</small>' : '') +
         '<small class="hint">' + (hints.length ? '手がかり：' + hints.map(HM.esc).join('／') : '手がかり：？？？（竜を育てると判明）') + '</small></span></li>';
@@ -536,7 +554,7 @@
     cap('卵を<em>タップ</em>すると「魔素」がたまる');
     tp(800); tp(1300); tp(1800);
     at(2600, function () { cap('魔素がたまると 卵→幼竜→若竜→<em>成竜</em>'); $('#tp-pet').innerHTML = HM.petSVG({ stage: 1, sp: 'kotori', mood: 'happy' }); HM.sound.play('hatch'); });
-    at(4600, function () { cap('<em>餌</em>の種類と、タップか放置かの比率で、育つ竜が変わる'); $('#tp-row').innerHTML = '<span class="food-ico" style="--fc:#ff6a3d"><b>▲</b></span><span class="food-ico" style="--fc:#3db3ff"><b>〜</b></span><span class="food-ico" style="--fc:#5fdc7a"><b>♣</b></span>'; $('#tp-pet').innerHTML = HM.petSVG({ stage: 2, sp: 'kotori' }); });
+    at(4600, function () { cap('<em>餌</em>の種類と、タップか放置かの比率で、育つ竜が変わる'); $('#tp-row').innerHTML = ['berry', 'fish', 'leaf'].map(function (k) { return '<span class="food-ico" style="--fc:' + C.FOODS[k].color + '">' + HM.foodSVG(k) + '</span>'; }).join(''); $('#tp-pet').innerHTML = HM.petSVG({ stage: 2, sp: 'kotori' }); });
     at(7000, function () { cap('強化は<em>指数</em>で伸びる。閉じていても8時間分たまる。夜（20〜6時）は眠っている'); $('#tp-pet').innerHTML = HM.petSVG({ stage: 3, sp: 'kotori', mood: 'sleep' }); $('#tp-row').innerHTML = ''; });
     at(9200, function () { cap('成竜は<em>図鑑</em>に登録され、加護（倍率）が上がる。全10種を集める'); $('#tut-actions').hidden = false; });
   }
@@ -590,7 +608,7 @@
   $('#modals').insertAdjacentHTML('beforeend', '<div class="modal" id="trial" hidden role="dialog" aria-modal="true" aria-labelledby="trial-title"><div class="sheet">' +
     '<h2 id="trial-title">今日の試練</h2>' +
     '<p class="tr-note" id="tr-note">20秒、<b>光る魔晶</b>に触れる。黒い晶や光っていない晶に触れると 少ししびれる。1日1回・竜の育ちや魔素には影響しない（記録と証だけ）</p>' +
-    '<div class="tr-hud" id="tr-hud"><span>残り <b id="tr-time">20.0</b>秒</span><span>魔晶 <b id="tr-hits">0</b></span></div>' +
+    '<div class="tr-hud" id="tr-hud"><span>残り <b id="tr-time">20.0</b>秒</span><span class="tr-pet" id="tr-pet"></span><span>魔晶 <b id="tr-hits">0</b></span></div>' +
     '<div class="tr-grid off" id="tr-grid">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return '<button class="tr-cell" data-i="' + i + '" aria-label="魔晶 ' + (i + 1) + '"><i></i></button>'; }).join('') + '</div>' +
     '<div class="tr-res" id="tr-res" hidden></div>' +
     '<div class="tr-btns"><button class="btn" id="tr-close">閉じる</button><button class="btn primary" id="tr-start">はじめる</button></div>' +
@@ -610,6 +628,13 @@
     var s = T.seq[T.k];
     [].forEach.call(trCells(), function (c, i) { c.classList.toggle('lit', i === s[0]); c.classList.toggle('dark', i === s[1]); });
   }
+  /* 試練を 見守る 竜の 顔：触れた＝うれしい・しびれた＝かなしい */
+  var trFaceT = 0;
+  function trFace(m, ms) {
+    var el = $('#tr-pet'); if (!el) return;
+    el.innerHTML = HM.petHeadSVG(S.pet.stage > 0 ? curSpecies() : 'mochi', m);
+    clearTimeout(trFaceT); if (ms) trFaceT = setTimeout(function () { trFace('normal'); }, ms);
+  }
   function trSetPlaying(on) { try { var k = window.KyuppoBrand; if (k && k.setPlaying) k.setPlaying(on || !!(kyuLow && kyuLow.matches)); } catch (e) {} }
   function trOpen() {
     HM.sound.play('tap');
@@ -621,6 +646,7 @@
     if (r && r.done) trResult(r, false);
     else if (r && r.started) { trBoard(false); $('#tr-res').hidden = false; $('#tr-res').innerHTML = '<p>今日の試練は もう挑みました（とちゅうで閉じた）。また あした</p>'; }
     $('#tr-start').hidden = !!(r && r.started);
+    trFace('normal'); HM.sound.scene('care');
     HM.openModal('trial');
   }
   function trStart() {
@@ -649,12 +675,13 @@
     if (i === s[0]) {
       T.hits++; T.combo++; if (T.combo > T.maxCombo) T.maxCombo = T.combo;
       T.k = Math.min(T.k + 1, T.seq.length - 1);
-      HM.sound.play('puni', T.combo);
+      HM.sound.play('gem', T.combo); trFace('happy', 450);
       $('#tr-hits').textContent = T.hits;
       trShowStep();
     } else {
       T.miss++; T.combo = 0; T.numbUntil = performance.now() + TR.NUMB;
       HM.vibrate && HM.vibrate(30);
+      HM.sound.play('numb'); trFace('sad', TR.NUMB);
       $('#tr-grid').classList.add('numb');
     }
   }
@@ -689,7 +716,8 @@
     var rk = trRank(r.score), b = trBest();
     trBoard(false);
     $('#tr-res').hidden = false;
-    $('#tr-res').innerHTML = '<div class="tr-big" id="tr-score">' + r.score + '<small style="font-size:18px">晶</small></div>' +
+    trFace(rk[1] >= 2 ? 'proud' : rk[1] === 1 ? 'happy' : 'sad');
+    $('#tr-res').innerHTML = '<div class="tr-kyu">' + kyuImg(rk[1] === 3 ? 'excited' : rk[1] === 2 ? 'proud' : rk[1] === 1 ? 'happy' : 'wink') + '</div><div class="tr-big" id="tr-score">' + r.score + '<small style="font-size:18px">晶</small></div>' +
       '<p class="tr-rank">' + rk[2] + (isBest ? '・自己ベスト更新' : '') + '</p>' +
       '<p class="muted">しびれ ' + (r.miss || 0) + '回・最大連続 ' + (r.combo || 0) + '・ベスト ' + b.best + '・挑んだ日 ' + b.days + '日</p>' +
       '<p class="muted">また あした。竜の育ちには 影響しません</p>' +
@@ -705,17 +733,17 @@
   }
   /* 試練の画面が 出ている間は 右下の刻印を隠す（下の「はじめる」「画像で保存」に かからないように）。閉じたら もどす（遊んでいる途中なら そこで おしまい） */
   if (window.MutationObserver) new MutationObserver(function () {
-    if ($('#trial').hidden) { if (T) trEnd(); trSetPlaying(false); kyuSync(); } else trSetPlaying(true);
+    if ($('#trial').hidden) { if (T) trEnd(); trSetPlaying(false); kyuSync(); paintPet(true); } else trSetPlaying(true);
   }).observe($('#trial'), { attributes: true, attributeFilter: ['hidden'] });
   $('#open-trial').addEventListener('click', trOpen);
   $('#tr-start').addEventListener('click', trStart);
   $('#tr-close').addEventListener('click', function () { HM.sound.play('tap'); HM.closeModal('trial'); if (T) trEnd(); });
 
   /* 結果の画像：竜の絵（SVG → 画像）を 前もって 用意しておく（押したときに すぐ保存できるように） */
-  var CARD_THEME = { bg: '#15171C', line: '#1E2128', ink: '#EDEEF0', sub: '#979DA9', panel: '#1C1F26' };
+  var CARD_THEME = { bg: '#14121C', line: '#2A2438', ink: '#F3EBDD', sub: '#A99FB5', panel: '#1F1B2E', accent: '#E9B949' };   // 大人の 家族（夜・金）
   var petImg = null, trCardInfo = null;
   function prepPetImg() {
-    var p = S.pet, svg = HM.petSVG({ stage: p.stage, lean: lean(), sp: curSpecies(), mood: p.stage >= 3 ? 'happy' : 'normal' }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
+    var p = S.pet, svg = HM.petSVG({ stage: p.stage, lean: lean(), sp: curSpecies(), mood: p.stage >= 3 ? 'proud' : 'happy' }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
     var img = new Image();
     img.onload = function () { img.ok = true; };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -726,7 +754,7 @@
     return function (g) {
       g.save();
       var gr = g.createRadialGradient(x + size / 2, y + size / 2, 10, x + size / 2, y + size / 2, size * 0.6);
-      gr.addColorStop(0, 'rgba(111,211,255,0.22)'); gr.addColorStop(1, 'rgba(111,211,255,0)');
+      gr.addColorStop(0, 'rgba(233,185,73,0.26)'); gr.addColorStop(1, 'rgba(233,185,73,0)');
       g.fillStyle = gr; g.fillRect(x - 40, y - 40, size + 80, size + 80);
       if (petImg && petImg.ok) g.drawImage(petImg, x, y, size, size);
       g.restore();
