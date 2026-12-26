@@ -1,5 +1,7 @@
 # 音楽（オリジナル曲）の作り方
 
+> **いまの BGM は FM 音源**（`js/fm-songs.js` の 曲を `js/kyu-fm.js` で 書き出して ループ。見本は `python3 tools/fm/render_preview.py`）。m4a の 曲は 消した。このフォルダは 前の m4a の 作り方の 記録。
+
 竜の巣の曲は このフォルダの Python で 作曲・合成した オリジナル（サンプル音源・既存曲の素材なし）。
 synth.py・tracks.py は KYUPPO WORKS 共通（/home/claude/ui-refresh/audio-src/ の 写し）。
 

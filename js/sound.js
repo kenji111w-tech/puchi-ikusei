@@ -1,8 +1,11 @@
-/* 効果音とBGM（効果音は Web Audio で合成。BGM と 進化の ファンファーレは audio/*.m4a の オリジナル曲。読めないときは 合成の ループ） */
+/* 効果音とBGM（効果音は Web Audio の 矩形波（ノイズは そのまま）。BGM と 進化の ファンファーレは FM 音源の オリジナル曲＝js/fm-songs.js を js/kyu-fm.js で 書き出す。
+   書き出せない ブラウザは 合成の ループ） */
 (function () {
   'use strict';
   var HM = (window.HM = window.HM || {});
-  var ctx = null, master = null, bgmGain = null;
+  var ctx = null, master = null, bgmGain = null, bgmBus = null;
+  var SE_BASE = 0.9;   // 効果音の もとの 大きさ（× 設定の 音量）
+  function volOf(k) { var s = HM.store ? HM.store.settings() : null, v = s && s[k] != null ? s[k] : 100; return Math.max(0, Math.min(100, v)) / 100; }
   var bgmTimer = null, bgmStep = 0, bgmNext = 0, bgmWanted = false;
 
   function ensure() {
@@ -11,12 +14,18 @@
     if (!AC) return null;
     try {
       ctx = new AC();
+      // 音の出口：効果音（master）と BGM（bgmBus）を 別の 音量で → リミッター（音割れ止め）→ スピーカー
+      var lim = window.KyuFM ? window.KyuFM.limiter(ctx) : null, out = lim ? lim.input : ctx.destination;
+      if (lim) lim.output.connect(ctx.destination);
       master = ctx.createGain();
-      master.gain.value = 0.9;
-      master.connect(ctx.destination);
-      bgmGain = ctx.createGain();
+      master.gain.value = SE_BASE * volOf('seVol');
+      master.connect(out);
+      bgmBus = ctx.createGain();
+      bgmBus.gain.value = volOf('bgmVol');
+      bgmBus.connect(out);
+      bgmGain = ctx.createGain();   // 曲が 書き出せない ブラウザの 合成の ループ
       bgmGain.gain.value = 0.0;
-      bgmGain.connect(master);
+      bgmGain.connect(bgmBus);
     } catch (e) { ctx = null; }
     return ctx;
   }
@@ -34,7 +43,10 @@
   function seOn() { return HM.store ? HM.store.settings().se : true; }
   function bgmOn() { return HM.store ? HM.store.settings().bgm : true; }
 
+  // 効果音は FM の BGM と はっきり ちがう 矩形波に（大きさは 前と 同じくらいに）。合成の ループ（bgmGain）は そのまま
+  var SFX_SQ = { sine: 0.42, triangle: 0.5, sawtooth: 0.7, square: 1 };
   function tone(freq, start, dur, type, vol, dest, slideTo) {
+    if (dest !== bgmGain) { vol *= SFX_SQ[type || 'sine'] || 1; type = 'square'; }
     var o = ctx.createOscillator();
     var g = ctx.createGain();
     o.type = type || 'sine';
@@ -158,7 +170,7 @@
     },
     // ③こまる：しびれた（低い 1音＋ノイズ）
     numb: function (t) { tone(165, t, 0.24, 'triangle', 0.13, null, 120); noise(t, 0.14, 0.06, 600, 1.2); },
-    // ④大きな ほめ：進化の ファンファーレ（曲の ファイル audio/evolve.m4a。読めないときは 合成）
+    // ④大きな ほめ：進化の ファンファーレ（FM の「めざめの 翼」。書き出せないときは 合成）
     evolve: function (t) {
       duck(4.6);
       if (playStinger()) return;
@@ -174,17 +186,24 @@
     }
   };
 
-  /* 曲（設定書 v1）：昼の 巣・試練＝「巣の ひだまり」、夜（20〜6時）の 巣＝「竜の 眠る 洞窟」。進化の ファンファーレ。
-     tools/music/puchi_tracks.py で 作った オリジナル（ループの 曲は 切れ目なし） */
-  var MUS = window.KyuMusic ? window.KyuMusic.create({
-    tracks: { care: { url: 'audio/care.m4a', len: 62.609 }, nest: { url: 'audio/nest.m4a', len: 58.182 } },
-    vol: 0.16, ctx: ensure, preload: { care: ['nest'], nest: ['care'] }
+  /* 曲（FM 音源・js/fm-songs.js）：昼の 巣・試練＝「ひだまりの うろこ」（3拍子 126 BPM・68.6 秒）、夜（20〜6時）の 巣＝「星を 抱く 洞窟」（80 BPM・72 秒）。
+     進化の ファンファーレ＝「めざめの 翼」（5 秒・1回だけ）。OfflineAudioContext で 1回だけ 書き出して 切れ目なく ループ（音は 最初の タップの あと）。
+     場面が 変わると 前の 曲を 0.5 秒で 消してから 次の 曲 */
+  var FM_OK = !!(window.KyuFM && window.KyuFM.supported && window.KYU_FM_SONGS);
+  var MUS = FM_OK ? window.KyuFM.create({
+    songs: window.KYU_FM_SONGS, vol: 0.18, ctx: ensure, dest: function () { return bgmBus; },
+    prerender: ['care'], preload: { care: ['nest'], nest: ['care'] }
   }) : null;
-  var musWant = 'care';
-  function musFailed(name) { return !MUS || MUS.info().failed.indexOf(name) >= 0; }
+  var musWant = 'care', fmFailed = {};
+  function musFailed(name) { return !MUS || !!fmFailed[name]; }
+  function musWatch(name) {   // 書き出しに 失敗したら 合成の ループに
+    if (!MUS || !name || fmFailed[name]) return;
+    window.KyuFM.renderCached(window.KYU_FM_SONGS, name).then(null, function () { fmFailed[name] = true; if (bgmWanted && bgmOn()) HM.sound.bgmStart(); });
+  }
   function musApply() {
     if (!MUS) return;
-    MUS.setEnabled(bgmOn());
+    musWatch(musWant);
+    MUS.setEnabled(bgmOn() && !fmFailed[musWant]);
     MUS.setTrack(musWant);
   }
   var duckT = 0;
@@ -194,18 +213,16 @@
     duckT = setTimeout(function () { MUS.duck(false); }, sec * 1000);
   }
   setTimeout(musApply, 0);
-  // 進化の ファンファーレ（1回だけ 鳴る 短い 曲）：はじめて 音が 出せるように なったら 読んでおく
+  // 進化の ファンファーレ（1回だけ 鳴る 短い 曲）：はじめて 音が 出せるように なったら 書き出しておく
   var sting = null, stingLoading = false;
   function loadStinger() {
-    if (sting || stingLoading || !ctx || !window.fetch) return;
+    if (sting || stingLoading || !ctx || !FM_OK) return;
     stingLoading = true;
-    fetch('audio/evolve.m4a').then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (ab) {
-      return new Promise(function (res, rej) { var pr = ctx.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); });
-    }).then(function (b) { sting = b; }).catch(function () { stingLoading = false; });
+    window.KyuFM.renderCached(window.KYU_FM_SONGS, 'evolve').then(function (r) { sting = r.buffer; }, function () { stingLoading = false; });
   }
   function playStinger() {
     if (!sting || !ctx) return false;
-    try { var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sting; g.gain.value = 0.55; s.connect(g); g.connect(master); s.start(ctx.currentTime + 0.02); return true; } catch (e) { return false; }
+    try { var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = sting; g.gain.value = 0.6; s.connect(g); g.connect(master); s.start(ctx.currentTime + 0.02); return true; } catch (e) { return false; }
   }
   window.addEventListener('pointerdown', function () { setTimeout(loadStinger, 50); }, { capture: true, passive: true });
 
@@ -245,8 +262,17 @@
         bgmGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
       }
     },
+    // 音量（設定の つまみ）を 反映
+    volumes: function () {
+      if (!ctx) return;
+      [[master, SE_BASE * volOf('seVol')], [bgmBus, volOf('bgmVol')]].forEach(function (p) {
+        var t = ctx.currentTime; p[0].gain.cancelScheduledValues(t); p[0].gain.setValueAtTime(p[0].gain.value, t); p[0].gain.linearRampToValueAtTime(p[1], t + 0.08);
+      });
+    },
+    vol: function () { return ctx ? { se: master.gain.value, bgm: bgmBus.gain.value } : null; },
     // 設定を変えたとき鳴っている BGM に反映
     refresh: function () {
+      HM.sound.volumes();
       musApply();
       if (!bgmOn()) HM.sound.bgmStop(true);
       else if (bgmWanted && !bgmTimer && musFailed(musWant)) HM.sound.bgmStart();

@@ -33,14 +33,11 @@ def st(stage, exp, sp="", food=None, tap=0, idle=0):
 
 
 def files():
-    print("[1] ファイル（リグの 写し・曲の 大きさ・曲の 作り方）")
+    print("[1] ファイル（リグの 写し・曲）")
     rig = os.path.join(helpers.REPO, "js", "kyuppo-rig.js")
     if os.path.exists(BRAND_RIG):
         check("js/kyuppo-rig.js は 設定書の リグと 同じ", open(rig, "rb").read() == open(BRAND_RIG, "rb").read())
-    for n, lo, hi in (("care", 300000, 520000), ("nest", 300000, 520000), ("evolve", 10000, 80000)):
-        sz = os.path.getsize(os.path.join(helpers.REPO, "audio", n + ".m4a"))
-        check("audio/%s.m4a は 小さい（%d KB）" % (n, sz // 1024), lo < sz < hi, sz)
-    check("曲の 作り方（tools/music/puchi_tracks.py）が ある", os.path.exists(os.path.join(helpers.REPO, "tools", "music", "puchi_tracks.py")))
+    check("曲は FM 音源（js/fm-songs.js）・m4a は なし（くわしくは test_fm.py）", os.path.exists(os.path.join(helpers.REPO, "js", "fm-songs.js")) and not os.path.exists(os.path.join(helpers.REPO, "audio")))
 
 
 def art(browser, base):
@@ -124,17 +121,16 @@ def sound(browser, base):
     pg.goto(base + R); pg.evaluate("__puchi.stopTimers()")
     pg.wait_for_timeout(300)
     i = pg.evaluate("HM.sound.music()")
-    check("タップの 前は 鳴らない（昼は「巣の ひだまり」を 待つ）", i["want"] == "care" and not i["unlocked"] and i["playing"] is None, i)
+    check("タップの 前は 鳴らない（昼は「ひだまりの うろこ」を 待つ）", i["want"] == "care" and not i["unlocked"] and i["playing"] is None, i)
     pg.click("#stage")
     pg.wait_for_function("HM.sound.music().playing === 'care'", timeout=20000)
     i = pg.evaluate("HM.sound.music()")
-    rg = i["regions"]["care"]
-    check("昼の 曲（62.6 秒・切れ目なし ループ）・BGM は 0.16", abs(rg["end"] - rg["start"] - 62.609) < 0.03 and i["loop"]["loop"] and abs(i["target"] - 0.16) < 1e-6, (rg, i["target"]))
+    check("昼の 曲（68.6 秒・切れ目なし ループ）・BGM は 0.18", abs(i["stats"]["sec"] - 68.571) < 0.03 and i["loop"]["loop"] and abs(i["target"] - 0.18) < 1e-6, (i["stats"], i["target"]))
     check("ふれると しずくの 音（touch）・BGM が 鳴る", "touch" in [s[0] for s in pg.evaluate("window.__snd")] and pg.evaluate("HM.sound.isBgmPlaying()"))
     pg.wait_for_function("HM.sound.stingerReady()", timeout=10000)
     pg.evaluate("window.__snd = []; __puchi.tapExp(200)")
     names = [s[0] for s in pg.evaluate("window.__snd")]
-    check("孵化で 進化の ファンファーレ（曲の ファイル）・その 間 BGM を 小さく・金の 光", "evolve" in names and pg.evaluate("HM.sound.music().ducked") and "evo" in pg.get_attribute("#stage", "class"), names)
+    check("孵化で 進化の ファンファーレ（FM の 曲）・その 間 BGM を 小さく・金の 光", "evolve" in names and pg.evaluate("HM.sound.music().ducked") and "evo" in pg.get_attribute("#stage", "class"), names)
     check("効果音は ぜんぶ 鳴らせる（エラーなし）", pg.evaluate("""(() => { try { ['touch','lucky','gem','numb','evolve','end','badge','yum','coin','tap','hatch'].forEach(n => HM.sound.play(n, 3)); return true; } catch (e) { return String(e); } })()""") is True)
     pg.wait_for_timeout(1000)
     if pg.is_visible("#namebox"):
@@ -142,8 +138,8 @@ def sound(browser, base):
     # 夜の 曲
     pg.evaluate("__puchi.setHour(22)")
     pg.wait_for_function("HM.sound.music().playing === 'nest'", timeout=20000)
-    rg = pg.evaluate("HM.sound.music().regions.nest")
-    check("夜は「竜の 眠る 洞窟」（58.2 秒ループ）", abs(rg["end"] - rg["start"] - 58.182) < 0.03, rg)
+    rg = pg.evaluate("HM.sound.music().stats")
+    check("夜は「星を 抱く 洞窟」（72 秒ループ）", abs(rg["sec"] - 72.0) < 0.03, rg)
     pg.click("#open-trial")
     check("試練の 間は 昼の 曲（少し 明るい）", pg.evaluate("HM.sound.music().want") == "care")
     pg.click("#tr-close")
